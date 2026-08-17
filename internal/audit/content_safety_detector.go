@@ -10,10 +10,10 @@ import (
 type ContentSafetyCategory string
 
 const (
-	CategoryPolitics     ContentSafetyCategory = "politics"
-	CategoryPornography  ContentSafetyCategory = "pornography"
-	CategoryViolence     ContentSafetyCategory = "violence"
-	CategoryAdvertising  ContentSafetyCategory = "advertising"
+	CategoryPolitics    ContentSafetyCategory = "politics"
+	CategoryPornography ContentSafetyCategory = "pornography"
+	CategoryViolence    ContentSafetyCategory = "violence"
+	CategoryAdvertising ContentSafetyCategory = "advertising"
 )
 
 // Threshold 阈值级别
@@ -27,10 +27,10 @@ const (
 
 // ContentSafetyMatch 表示检测到的内容安全匹配
 type ContentSafetyMatch struct {
-	Category ContentSafetyCategory `json:"category"`
-	Keyword  string                `json:"keyword"`
-	Position int                   `json:"position"`
-	IsWildcard bool                `json:"is_wildcard,omitempty"`
+	Category   ContentSafetyCategory `json:"category"`
+	Keyword    string                `json:"keyword"`
+	Position   int                   `json:"position"`
+	IsWildcard bool                  `json:"is_wildcard,omitempty"`
 }
 
 // ContentSafetyResult 表示内容安全检测结果
@@ -49,11 +49,11 @@ type ContentSafetyDetector interface {
 
 // KeywordDetector 基于关键词的内容安全检测器
 type KeywordDetector struct {
-	keywords     map[ContentSafetyCategory][]string
-	wildcards    map[ContentSafetyCategory][]string
-	threshold    Threshold
-	categories   []ContentSafetyCategory
-	mu           sync.RWMutex
+	keywords   map[ContentSafetyCategory][]string
+	wildcards  map[ContentSafetyCategory][]string
+	threshold  Threshold
+	categories []ContentSafetyCategory
+	mu         sync.RWMutex
 }
 
 // NewKeywordDetector 创建新的关键词检测器

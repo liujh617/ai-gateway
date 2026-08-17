@@ -143,7 +143,9 @@ func (s *Server) streamCompletion(w http.ResponseWriter, r *http.Request, route 
 		chunkEvent.Provider, chunkEvent.UpstreamModel = providerName, upstreamModel
 		chunkEvent.Status = http.StatusOK
 		chunkEvent.Body = rawBody(chunk)
-		s.audit.Record(r.Context(), chunkEvent)
+		if s.recordStreamChunks {
+			s.audit.Record(r.Context(), chunkEvent)
+		}
 		if err := writeSSE(w, chunk); err != nil {
 			s.logger.Debug("failed to write stream chunk", "error", err)
 			return

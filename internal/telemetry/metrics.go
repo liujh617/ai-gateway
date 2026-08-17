@@ -1,9 +1,9 @@
 package telemetry
 
 import (
-	"context"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
@@ -14,25 +14,25 @@ var (
 	registryOnce sync.Once
 
 	// Request metrics
-	requestsTotal     *prometheus.CounterVec
-	requestDuration   *prometheus.HistogramVec
-	requestsInFlight  *prometheus.GaugeVec
+	requestsTotal    *prometheus.CounterVec
+	requestDuration  *prometheus.HistogramVec
+	requestsInFlight *prometheus.GaugeVec
 
 	// Token metrics
-	tokensTotal       *prometheus.CounterVec
-	tokensDuration    *prometheus.HistogramVec
+	tokensTotal    *prometheus.CounterVec
+	tokensDuration *prometheus.HistogramVec
 
 	// Security metrics
-	piiDetectionsTotal       *prometheus.CounterVec
+	piiDetectionsTotal           *prometheus.CounterVec
 	contentSafetyDetectionsTotal *prometheus.CounterVec
-	alertsSentTotal          *prometheus.CounterVec
+	alertsSentTotal              *prometheus.CounterVec
 
 	// Error metrics
-	errorsTotal       *prometheus.CounterVec
+	errorsTotal *prometheus.CounterVec
 
 	// System metrics
-	uptimeGauge       prometheus.Gauge
-	startTimeGauge    prometheus.Gauge
+	uptimeGauge    prometheus.Gauge
+	startTimeGauge prometheus.Gauge
 )
 
 // InitMetrics initializes Prometheus metrics
@@ -51,8 +51,8 @@ func InitMetrics() *prometheus.Registry {
 
 		requestDuration = prometheus.NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name: "ai_gateway_request_duration_seconds",
-				Help: "Request duration in seconds",
+				Name:    "ai_gateway_request_duration_seconds",
+				Help:    "Request duration in seconds",
 				Buckets: []float64{0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0},
 			},
 			[]string{"provider", "model", "method"},
@@ -77,8 +77,8 @@ func InitMetrics() *prometheus.Registry {
 
 		tokensDuration = prometheus.NewHistogramVec(
 			prometheus.HistogramOpts{
-				Name: "ai_gateway_token_processing_duration_seconds",
-				Help: "Time spent processing tokens in seconds",
+				Name:    "ai_gateway_token_processing_duration_seconds",
+				Help:    "Time spent processing tokens in seconds",
 				Buckets: []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5},
 			},
 			[]string{"provider", "model"},

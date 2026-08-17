@@ -20,6 +20,7 @@ import (
 	"open-ai-gateway/internal/audit"
 	"open-ai-gateway/internal/config"
 	"open-ai-gateway/internal/conversation"
+	"open-ai-gateway/internal/dashboard"
 	"open-ai-gateway/internal/middleware"
 	"open-ai-gateway/internal/provider"
 	"open-ai-gateway/internal/provider/anthropic"
@@ -47,6 +48,9 @@ func main() {
 	}
 
 	configPath := os.Getenv("GATEWAY_CONFIG")
+	if configPath == "" {
+		configPath = config.FindConfig()
+	}
 	cfg, err := config.Load(configPath)
 	if err != nil {
 		logger.Error("failed to load config", "error", err)
@@ -97,8 +101,9 @@ func main() {
 			FailureThreshold: cfg.ProviderHealth.FailureThreshold,
 			Cooldown:         cfg.ProviderHealthCooldown(),
 		},
-		MaxBodyBytes: cfg.MaxRequestBodyBytes,
-		Audit:        auditRecorder,
+		MaxBodyBytes:      cfg.MaxRequestBodyBytes,
+		Audit:             auditRecorder,
+		RecordStreamChunks: cfg.Audit.RecordStreamChunks,
 		ResponseStore: responsestore.New(responsestore.Config{
 			TTL:             time.Duration(cfg.ResponseStore.TTLSeconds) * time.Second,
 			MaxEntries:      cfg.ResponseStore.MaxEntries,
@@ -110,9 +115,42 @@ func main() {
 		ReasoningAudience:  cfg.ReasoningEnvelope.Audience,
 		ConversationLimits: conversationLimits,
 	})
+	// Dashboard 管理 API（/api/v1/*，MVP 无独立鉴权，仅建议本机使用）
+	var dashboardKey []byte
+	if cfg.Audit.Encryption.Enabled {
+		dashboardKey, err = loadEncryptionKey(cfg.Audit.Encryption.KeyEnv)
+		if err != nil {
+			logger.Error("failed to load audit encryption key for dashboard", "error", err)
+			os.Exit(1)
+		}
+	}
+	dashboardAPI, err := dashboard.NewAPI(&dashboard.Config{
+		AuditPath:        cfg.Audit.Path,
+		AlertsPath:       cfg.Alerting.Storage.Path,
+		EncryptionKey:    dashboardKey,
+		EnableDecryption: cfg.Audit.Encryption.Enabled,
+	})
+	if err != nil {
+		logger.Error("failed to configure dashboard", "error", err)
+		os.Exit(1)
+	}
+	// 配置管理 API：需要存在可写的配置文件（默认 fake 模式没有文件，跳过挂载）
+	if configPath != "" {
+		dashboardAPI.MountConfigAPI(dashboard.NewConfigAPI(configPath, cfg, nil))
+	}
+	gatewayHandler := apiServer.Handler()
+	dashboardRouter := dashboardAPI.Router()
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+			dashboardRouter.ServeHTTP(w, r)
+			return
+		}
+		gatewayHandler.ServeHTTP(w, r)
+	})
+
 	httpServer := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           apiServer.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: cfg.ReadHeaderTimeout(),
 		ReadTimeout:       cfg.ReadTimeout(),
 		WriteTimeout:      cfg.WriteTimeout(),
@@ -254,7 +292,7 @@ func buildAuditRecorder(cfg *config.Config) (audit.Recorder, error) {
 		if err != nil {
 			return nil, fmt.Errorf("load audit encryption key: %w", err)
 		}
-		encryptor, err = audit.NewAES256GCMEncryptor(key)
+		encryptor, err = audit.NewAES256GCMEncryptor(string(key))
 		if err != nil {
 			return nil, fmt.Errorf("create audit encryptor: %w", err)
 		}
@@ -311,20 +349,21 @@ func buildAuditRecorder(cfg *config.Config) (audit.Recorder, error) {
 	if err != nil {
 		return nil, err
 	}
+	var wrapped audit.Recorder = recorder
 
 	// Wrap recorder with PII detection if enabled
 	if detector != nil {
 		action := audit.PIIDetectionAction(cfg.PIIDetection.Action)
-		recorder = audit.NewPIIAuditorRecorder(recorder, audit.NewPIIAuditor(detector, action, nil))
+		wrapped = audit.NewPIIAuditorRecorder(wrapped, audit.NewPIIAuditor(detector, action, nil))
 	}
 
 	// Wrap recorder with content safety detection if enabled
 	if contentSafetyDetector != nil {
 		action := audit.ContentSafetyAction(cfg.ContentSafety.Action)
-		recorder = audit.NewContentSafetyAuditorRecorder(recorder, audit.NewContentSafetyAuditor(contentSafetyDetector, action, nil))
+		wrapped = audit.NewContentSafetyAuditorRecorder(wrapped, audit.NewContentSafetyAuditor(contentSafetyDetector, action, nil))
 	}
 
-	return recorder, nil
+	return wrapped, nil
 }
 
 func loadEncryptionKey(keyEnv string) ([]byte, error) {

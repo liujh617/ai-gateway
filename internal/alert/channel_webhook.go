@@ -12,12 +12,12 @@ import (
 
 // WebhookChannel sends alerts via HTTP webhook
 type WebhookChannel struct {
-	name          string
-	url           string
-	method        string
-	headers       map[string]string
+	name           string
+	url            string
+	method         string
+	headers        map[string]string
 	timeoutSeconds int
-	client        *http.Client
+	client         *http.Client
 }
 
 // WebhookConfig configures webhook channel
@@ -45,10 +45,10 @@ func NewWebhookChannel(name string, config WebhookConfig) (*WebhookChannel, erro
 	}
 
 	return &WebhookChannel{
-		name:          name,
-		url:           config.URL,
-		method:        method,
-		headers:       config.Headers,
+		name:           name,
+		url:            config.URL,
+		method:         method,
+		headers:        config.Headers,
 		timeoutSeconds: timeout,
 		client: &http.Client{
 			Timeout: time.Duration(timeout) * time.Second,

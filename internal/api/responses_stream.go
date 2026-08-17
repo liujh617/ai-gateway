@@ -97,7 +97,9 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 		}
 		event := s.auditBaseEvent(r, audit.EventStreamChunk, routes.ResponsesPath, req.Model)
 		event.Provider, event.UpstreamModel, event.Status, event.Body = attempt.ProviderName, attempt.UpstreamModel, http.StatusOK, rawBody(fields)
-		s.audit.Record(r.Context(), event)
+		if s.recordStreamChunks {
+			s.audit.Record(r.Context(), event)
+		}
 		flusher.Flush()
 		return true
 	}

@@ -16,11 +16,11 @@ type PIIAuditor struct {
 }
 
 // NewPIIAuditor 创建PII审计器
-func NewPIIAuditor(detector Detector, action PIIDetectionAction, logger *slog.Logger) *PIAuditor {
+func NewPIIAuditor(detector Detector, action PIIDetectionAction, logger *slog.Logger) *PIIAuditor {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &PIIAssessor{
+	return &PIIAuditor{
 		detector: detector,
 		action:   action,
 		logger:   logger,
@@ -28,7 +28,7 @@ func NewPIIAuditor(detector Detector, action PIIDetectionAction, logger *slog.Lo
 }
 
 // AuditRequest 审计请求中的PII数据
-func (a *PIIAssessor) AuditRequest(ctx context.Context, event *Event) error {
+func (a *PIIAuditor) AuditRequest(ctx context.Context, event *Event) error {
 	if a.detector == nil {
 		return nil
 	}
@@ -49,7 +49,7 @@ func (a *PIIAssessor) AuditRequest(ctx context.Context, event *Event) error {
 	SetPIISpanAttributes(span, result, a.action)
 
 	// Record metrics
-	InstrumentPIIDetection(spanCtx, event.Provider, event.Model, result, a.action)
+	InstrumentPIIDetection(spanCtx, event.Provider, event.ExternalModel, result, a.action)
 
 	if !result.HasPII {
 		return nil
@@ -77,7 +77,7 @@ func (a *PIIAssessor) AuditRequest(ctx context.Context, event *Event) error {
 }
 
 // logPIIDetection 记录PII检测日志
-func (a *PIIAssessor) logPIIDetection(event *Event, result *PIIDetectionResult) {
+func (a *PIIAuditor) logPIIDetection(event *Event, result *PIIDetectionResult) {
 	a.logger.Warn("PII data detected in audit log",
 		"request_id", event.RequestID,
 		"client", event.Client,
@@ -86,15 +86,6 @@ func (a *PIIAssessor) logPIIDetection(event *Event, result *PIIDetectionResult) 
 		"event_type", event.Event,
 		"timestamp", event.Timestamp,
 	)
-}
-
-// PIIDetectionError PII检测错误
-type PIIDetectionError struct {
-	Message string
-}
-
-func (e *PIIDetectionError) Error() string {
-	return e.Message
 }
 
 // AuditEventWithPII 包含PII信息的审计事件
@@ -111,19 +102,19 @@ func (e *AuditEventWithPII) ToJSON() (json.RawMessage, error) {
 // PIIAuditorRecorder PII审计记录器包装器
 type PIIAuditorRecorder struct {
 	recorder Recorder
-	auditor  *PIIAssessor
+	auditor  *PIIAuditor
 }
 
-// NewPIIAssessorRecorder 创建PII审计记录器
-func NewPIIAssessorRecorder(recorder Recorder, auditor *PIIAssessor) *PIIAuditorRecorder {
-	return &PIIAssessorRecorder{
+// NewPIIAuditorRecorder 创建PII审计记录器
+func NewPIIAuditorRecorder(recorder Recorder, auditor *PIIAuditor) *PIIAuditorRecorder {
+	return &PIIAuditorRecorder{
 		recorder: recorder,
 		auditor:  auditor,
 	}
 }
 
 // Record 实现Recorder接口，添加PII检测
-func (r *PIIAssessorRecorder) Record(ctx context.Context, event Event) {
+func (r *PIIAuditorRecorder) Record(ctx context.Context, event Event) {
 	// 创建事件副本
 	eventCopy := event
 
@@ -133,6 +124,11 @@ func (r *PIIAssessorRecorder) Record(ctx context.Context, event Event) {
 		if err != nil {
 			r.auditor.logger.Error("PII detection failed", "error", err)
 		} else if result.HasPII {
+			// 写入审计事件的PII检测结果
+			eventCopy.PIIHasDetected = true
+			eventCopy.PIIMatches = result.Matches
+			eventCopy.PIIAction = string(r.auditor.action)
+
 			// 记录PII检测日志
 			r.auditor.logPIIDetection(&eventCopy, result)
 
@@ -148,6 +144,11 @@ func (r *PIIAssessorRecorder) Record(ctx context.Context, event Event) {
 	r.recorder.Record(ctx, eventCopy)
 }
 
+// Close 实现Recorder接口
+func (r *PIIAuditorRecorder) Close() error {
+	return r.recorder.Close()
+}
+
 // PIIAwareJSONLRecorder 支持PII检测的JSONL记录器
 type PIIAwareJSONLRecorder struct {
 	*JSONLRecorder
@@ -157,13 +158,13 @@ type PIIAwareJSONLRecorder struct {
 }
 
 // NewPIIAwareJSONLRecorder 创建支持PII检测的JSONL记录器
-func NewPIIAwareJSONLRecorder(path string, options JSONLRecorderOptions, detector Detector, action PIIDetectionAction) (*PIIAssessorJSONLRecorder, error) {
-	recorder, err := NewJSONLRecorderWithOptions(path, options)
+func NewPIIAwareJSONLRecorder(path string, options JSONLRecorderOptions, detector Detector, action PIIDetectionAction) (*PIIAwareJSONLRecorder, error) {
+	recorder, err := NewJSONLRecorderWithOptions(path, options, nil)
 	if err != nil {
 		return nil, err
 	}
 
-	return &PIIAssessorJSONLRecorder{
+	return &PIIAwareJSONLRecorder{
 		JSONLRecorder: recorder,
 		detector:      detector,
 		action:        action,
@@ -172,7 +173,7 @@ func NewPIIAwareJSONLRecorder(path string, options JSONLRecorderOptions, detecto
 }
 
 // Record 实现Recorder接口，添加PII检测
-func (r *PIIAssessorJSONLRecorder) Record(ctx context.Context, event Event) {
+func (r *PIIAwareJSONLRecorder) Record(ctx context.Context, event Event) {
 	// 检查context是否已取消
 	if ctx.Err() != nil {
 		return

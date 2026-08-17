@@ -44,16 +44,16 @@ func main() {
 	fmt.Printf("#       key_env: %s\n", *envVar)
 	fmt.Println("#")
 	fmt.Printf("# Shell:\n")
-	fmt.Printf("export %s="%s"\n", *envVar, keyB64)
+	fmt.Printf("export %s=\"%s\"\n", *envVar, keyB64)
 	fmt.Println("#")
 	fmt.Printf("# PowerShell:\n")
-	fmt.Printf("$env:%s="%s"\n", *envVar, keyB64)
+	fmt.Printf("$env:%s=\"%s\"\n", *envVar, keyB64)
 	fmt.Println("#")
 	fmt.Printf("# Docker Compose (docker-compose.yml):\n")
 	fmt.Printf("services:\n")
 	fmt.Printf("  gateway:\n")
 	fmt.Printf("    environment:\n")
-	fmt.Printf("      - %s="%s"\n", *envVar, keyB64)
+	fmt.Printf("      - %s=\"%s\"\n", *envVar, keyB64)
 }
 
 func printUsage() {

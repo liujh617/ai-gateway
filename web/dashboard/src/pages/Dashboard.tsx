@@ -13,11 +13,12 @@ interface Stats {
   total_requests: number
   success_requests: number
   failed_requests: number
-  pii_violations: number
-  content_safety_violations: number
-  alerts_sent: number
-  top_providers: Array<{ name: string; count: number }>
-  top_models: Array<{ name: string; count: number }>
+  today_requests: number
+  pii_summary?: { total_violations: number }
+  content_summary?: { total_violations: number }
+  alert_summary?: { total_alerts: number }
+  top_providers?: Array<{ name: string; count: number }>
+  top_models?: Array<{ name: string; count: number }>
 }
 
 const Dashboard: React.FC = () => {
@@ -45,8 +46,8 @@ const Dashboard: React.FC = () => {
     return <div>Loading...</div>
   }
 
-  const providerData = stats.top_providers.map(p => ({ name: p.name, count: p.count }))
-  const modelData = stats.top_models.map(m => ({ name: m.name, count: m.count }))
+  const providerData = (stats.top_providers ?? []).map(p => ({ name: p.name, count: p.count }))
+  const modelData = (stats.top_models ?? []).map(m => ({ name: m.name, count: m.count }))
 
   return (
     <div>
@@ -76,7 +77,7 @@ const Dashboard: React.FC = () => {
           <Card>
             <Statistic
               title="PII违规"
-              value={stats.pii_violations}
+              value={stats.pii_summary?.total_violations ?? 0}
               valueStyle={{ color: '#cf1322' }}
               prefix={<CloseCircleOutlined />}
             />
@@ -86,7 +87,7 @@ const Dashboard: React.FC = () => {
           <Card>
             <Statistic
               title="内容安全违规"
-              value={stats.content_safety_violations}
+              value={stats.content_summary?.total_violations ?? 0}
               valueStyle={{ color: '#faad14' }}
               prefix={<ClockCircleOutlined />}
             />

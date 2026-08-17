@@ -1,34 +1,35 @@
 package telemetry
 
 import (
-	"encoding/json"
-	"time"
+	"fmt"
+	"os"
+	"strconv"
 )
 
 // TelemetryConfig holds telemetry configuration
 type TelemetryConfig struct {
-	Enabled        bool                   `json:"enabled"`
-	ServiceName    string                 `json:"service_name"`
-	ServiceVersion string                 `json:"service_version"`
-	Tracing        TracingConfig          `json:"tracing"`
-	Metrics        MetricsConfig          `json:"metrics"`
+	Enabled        bool          `json:"enabled"`
+	ServiceName    string        `json:"service_name"`
+	ServiceVersion string        `json:"service_version"`
+	Tracing        TracingConfig `json:"tracing"`
+	Metrics        MetricsConfig `json:"metrics"`
 }
 
 // TracingConfig holds tracing configuration
 type TracingConfig struct {
-	Enabled     bool              `json:"enabled"`
-	SampleRate  float64           `json:"sample_rate"`
-	Exporter    string            `json:"exporter"`
-	Endpoint    string            `json:"endpoint"`
-	Insecure    bool              `json:"insecure"`
-	Headers     map[string]string `json:"headers"`
+	Enabled    bool              `json:"enabled"`
+	SampleRate float64           `json:"sample_rate"`
+	Exporter   string            `json:"exporter"`
+	Endpoint   string            `json:"endpoint"`
+	Insecure   bool              `json:"insecure"`
+	Headers    map[string]string `json:"headers"`
 }
 
 // MetricsConfig holds metrics configuration
 type MetricsConfig struct {
-	Enabled       bool     `json:"enabled"`
-	Path          string   `json:"path"`
-	AllowedIPs    []string `json:"allowed_ips"`
+	Enabled    bool     `json:"enabled"`
+	Path       string   `json:"path"`
+	AllowedIPs []string `json:"allowed_ips"`
 }
 
 // DefaultTelemetryConfig returns default telemetry configuration

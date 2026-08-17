@@ -43,9 +43,9 @@ type Config struct {
 	Providers                map[string]ProviderConfig `json:"providers"`
 	Models                   map[string]ModelConfig    `json:"models"`
 
-	auditEnabledEnvInvalid         bool
-	auditMaxFileBytesEnvInvalid    bool
-	auditEncryptionKeyEnvInvalid   bool
+	auditEnabledEnvInvalid       bool
+	auditMaxFileBytesEnvInvalid  bool
+	auditEncryptionKeyEnvInvalid bool
 }
 
 type ProviderConfig struct {
@@ -156,10 +156,12 @@ type LogConfig struct {
 }
 
 type AuditConfig struct {
-	Enabled      bool                     `json:"enabled"`
-	Path         string                   `json:"path"`
-	MaxFileBytes int64                    `json:"max_file_bytes"`
-	Encryption   AuditEncryptionConfig    `json:"encryption"`
+	Enabled      bool                  `json:"enabled"`
+	Path         string                `json:"path"`
+	MaxFileBytes int64                 `json:"max_file_bytes"`
+	Encryption   AuditEncryptionConfig `json:"encryption"`
+	// RecordStreamChunks 是否逐 chunk 记录流式审计事件；默认 false，只记录 request/response/stream_done/error
+	RecordStreamChunks bool `json:"record_stream_chunks"`
 }
 
 type AuditEncryptionConfig struct {
@@ -304,6 +306,11 @@ func Load(path string) (*Config, error) {
 
 // findConfig looks for config.json in the current working directory.
 // It returns the path if found, or empty string otherwise.
+// FindConfig returns the default config.json path if present in the current directory
+func FindConfig() string {
+	return findConfig()
+}
+
 func findConfig() string {
 	cwd, err := os.Getwd()
 	if err != nil {
@@ -497,10 +504,10 @@ func Default() *Config {
 		},
 		Alerting: AlertingConfig{
 			Enabled: false,
-			RateLimit: RateLimitConfig{
+			RateLimit: AlertRateLimitConfig{
 				Enabled:            true,
 				MaxAlertsPerMinute: 10,
-				BurstSize:         20,
+				BurstSize:          20,
 			},
 			Retry: RetryConfig{
 				Enabled:           true,
@@ -508,9 +515,9 @@ func Default() *Config {
 				RetryDelaySeconds: 5,
 			},
 			Storage: StorageConfig{
-				Enabled:       true,
-				Path:          "data/alerts.jsonl",
-				MaxFileBytes:  100 * 1024 * 1024,
+				Enabled:      true,
+				Path:         "data/alerts.jsonl",
+				MaxFileBytes: 100 * 1024 * 1024,
 			},
 		},
 		Telemetry: TelemetryConfig{
@@ -523,7 +530,7 @@ func Default() *Config {
 				Exporter:   "otlp",
 				Endpoint:   "localhost:4317",
 				Insecure:   false,
-				Headers:     map[string]string{},
+				Headers:    map[string]string{},
 			},
 			Metrics: MetricsConfig{
 				Enabled:    true,
@@ -921,6 +928,15 @@ func (c *Config) applyDefaults() {
 	if c.Audit.Path == "" {
 		c.Audit.Path = "audit/agent-trace.jsonl"
 	}
+	if c.PIIDetection.Action == "" {
+		c.PIIDetection.Action = string(PIIActionAlert)
+	}
+	if c.ContentSafety.Action == "" {
+		c.ContentSafety.Action = string(ContentSafetyActionAlert)
+	}
+	if c.ContentSafety.Enabled && len(c.ContentSafety.Categories) == 0 {
+		c.ContentSafety.Categories = []string{"politics", "pornography", "violence", "advertising"}
+	}
 	if env := os.Getenv("GATEWAY_AUDIT_ENABLED"); env != "" {
 		enabled, ok := parseBoolEnv(env)
 		if !ok {
@@ -939,6 +955,12 @@ func (c *Config) applyDefaults() {
 		} else {
 			c.Audit.MaxFileBytes = maxFileBytes
 		}
+	}
+	if c.Audit.Encryption.Algorithm == "" {
+		c.Audit.Encryption.Algorithm = "aes-256-gcm"
+	}
+	if !c.Audit.Encryption.Enabled && c.Audit.Encryption.KeyEnv == "" {
+		c.Audit.Encryption.KeyEnv = "AUDIT_ENCRYPTION_KEY"
 	}
 	// 审计加密配置
 	if env := os.Getenv("GATEWAY_AUDIT_ENCRYPTION_ENABLED"); env != "" {

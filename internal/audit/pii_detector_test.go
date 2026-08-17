@@ -11,67 +11,67 @@ func TestRegexDetector_Detect(t *testing.T) {
 	detector := NewRegexDetector()
 
 	tests := []struct {
-		name        string
-		text        string
-		wantHasPII  bool
-		wantCount   int
-		wantTypes   []PIIPatternType
+		name       string
+		text       string
+		wantHasPII bool
+		wantCount  int
+		wantTypes  []PIIPatternType
 	}{
 		{
-			name:        "empty text",
-			text:        "",
-			wantHasPII:  false,
-			wantCount:   0,
-			wantTypes:   []PIIPatternType{},
+			name:       "empty text",
+			text:       "",
+			wantHasPII: false,
+			wantCount:  0,
+			wantTypes:  []PIIPatternType{},
 		},
 		{
-			name:        "no PII",
-			text:        "This is a normal text without any PII data",
-			wantHasPII:  false,
-			wantCount:   0,
-			wantTypes:   []PIIPatternType{},
+			name:       "no PII",
+			text:       "This is a normal text without any PII data",
+			wantHasPII: false,
+			wantCount:  0,
+			wantTypes:  []PIIPatternType{},
 		},
 		{
-			name:        "phone number",
-			text:        "联系我：13812345678",
-			wantHasPII:  true,
-			wantCount:   1,
-			wantTypes:   []PIIPatternType{PIIPhoneNumber},
+			name:       "phone number",
+			text:       "联系我：13812345678",
+			wantHasPII: true,
+			wantCount:  1,
+			wantTypes:  []PIIPatternType{PIIPhoneNumber},
 		},
 		{
-			name:        "ID card",
-			text:        "身份证号：110101199003071234",
-			wantHasPII:  true,
-			wantCount:   1,
-			wantTypes:   []PIIPatternType{PIIIDCard},
+			name:       "ID card",
+			text:       "身份证号：110101199003071234",
+			wantHasPII: true,
+			wantCount:  1,
+			wantTypes:  []PIIPatternType{PIIIDCard},
 		},
 		{
-			name:        "bank card",
-			text:        "银行卡号：6222021234567890123",
-			wantHasPII:  true,
-			wantCount:   1,
-			wantTypes:   []PIIPatternType{PIIBankCardNumber},
+			name:       "bank card",
+			text:       "银行卡号：6222021234567890123",
+			wantHasPII: true,
+			wantCount:  1,
+			wantTypes:  []PIIPatternType{PIIBankCardNumber},
 		},
 		{
-			name:        "multiple PII types",
-			text:        "电话：13812345678，身份证：110101199003071234",
-			wantHasPII:  true,
-			wantCount:   2,
-			wantTypes:   []PIIPatternType{PIIPhoneNumber, PIIIDCard},
+			name:       "multiple PII types",
+			text:       "电话：13812345678，身份证：110101199003071234",
+			wantHasPII: true,
+			wantCount:  2,
+			wantTypes:  []PIIPatternType{PIIPhoneNumber, PIIIDCard},
 		},
 		{
-			name:        "multiple phone numbers",
-			text:        "联系人1：13812345678，联系人2：13987654321",
-			wantHasPII:  true,
-			wantCount:   2,
-			wantTypes:   []PIIPatternType{PIIPhoneNumber},
+			name:       "multiple phone numbers",
+			text:       "联系人1：13812345678，联系人2：13987654321",
+			wantHasPII: true,
+			wantCount:  2,
+			wantTypes:  []PIIPatternType{PIIPhoneNumber},
 		},
 		{
-			name:        "phone number with spaces",
-			text:        "电话号码是 138 1234 5678",
-			wantHasPII:  false, // 空格分隔的不匹配
-			wantCount:   0,
-			wantTypes:   []PIIPatternType{},
+			name:       "phone number with spaces",
+			text:       "电话号码是 138 1234 5678",
+			wantHasPII: false, // 空格分隔的不匹配
+			wantCount:  0,
+			wantTypes:  []PIIPatternType{},
 		},
 	}
 
@@ -170,15 +170,15 @@ func TestRedactPII(t *testing.T) {
 			Type:       PIIPhoneNumber,
 			Name:       "中国手机号",
 			Value:      "13812345678",
-			StartIndex: 23,
-			EndIndex:   34,
+			StartIndex: 30,
+			EndIndex:   41,
 		},
 		{
 			Type:       PIIIDCard,
 			Name:       "中国身份证号",
 			Value:      "110101199003071234",
-			StartIndex: 41,
-			EndIndex:   59,
+			StartIndex: 56,
+			EndIndex:   74,
 		},
 	}
 

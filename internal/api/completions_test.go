@@ -111,7 +111,7 @@ func TestCompletionsStreamOK(t *testing.T) {
 
 func TestAuditCompletionsStream(t *testing.T) {
 	rec := &memoryAuditRecorder{}
-	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: rec})
+	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: rec, RecordStreamChunks: true})
 	body := `{"model":"test-model","stream":true,"prompt":"hello"}`
 
 	rr := doCompletionsJSON(handler, body, true)

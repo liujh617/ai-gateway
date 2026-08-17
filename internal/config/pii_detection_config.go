@@ -4,21 +4,21 @@ package config
 type PIIDetectionAction string
 
 const (
-	PIIActionAlert   PIIDetectionAction = "alert"   // 记录告警
-	PIIActionReject  PIIDetectionAction = "reject"  // 拒绝请求
-	PIIActionAllow   PIIDetectionAction = "allow"   // 允许通过（默认）
+	PIIActionAlert  PIIDetectionAction = "alert"  // 记录告警
+	PIIActionReject PIIDetectionAction = "reject" // 拒绝请求
+	PIIActionAllow  PIIDetectionAction = "allow"  // 允许通过（默认）
 )
 
 // PIIDetectionConfig PII检测配置
 type PIIDetectionConfig struct {
-	Enabled   bool   `json:"enabled"`            // 是否启用PII检测
-	Action    string `json:"action"`             // 检测到PII时的动作：alert/reject/allow
-	LogPII    bool   `json:"log_pii"`            // 是否在日志中记录PII内容（默认false，脱敏）
-	RedactPII bool   `json:"redact_pii"`         // 是否脱敏PII（默认true）
-	
+	Enabled   bool   `json:"enabled"`    // 是否启用PII检测
+	Action    string `json:"action"`     // 检测到PII时的动作：alert/reject/allow
+	LogPII    bool   `json:"log_pii"`    // 是否在日志中记录PII内容（默认false，脱敏）
+	RedactPII bool   `json:"redact_pii"` // 是否脱敏PII（默认true）
+
 	// 检测范围
-	DetectPhoneNumber    bool `json:"detect_phone_number"`    // 检测手机号（默认true）
-	DetectIDCard         bool `json:"detect_id_card"`         // 检测身份证号（默认true）
+	DetectPhoneNumber    bool `json:"detect_phone_number"`     // 检测手机号（默认true）
+	DetectIDCard         bool `json:"detect_id_card"`          // 检测身份证号（默认true）
 	DetectBankCardNumber bool `json:"detect_bank_card_number"` // 检测银行卡号（默认true）
 }
 

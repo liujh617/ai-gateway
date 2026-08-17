@@ -3,6 +3,8 @@ package audit
 import (
 	"context"
 	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -15,6 +17,15 @@ const (
 	PIIBankCardNumber PIIPatternType = "bank_card_number"
 )
 
+// PIIDetectionAction 定义PII检测动作
+type PIIDetectionAction string
+
+const (
+	PIIActionAlert  PIIDetectionAction = "alert"  // 记录告警
+	PIIActionReject PIIDetectionAction = "reject" // 拒绝请求
+	PIIActionAllow  PIIDetectionAction = "allow"  // 允许通过（默认）
+)
+
 // PIIPattern 定义PII检测模式
 type PIIPattern struct {
 	Type        PIIPatternType
@@ -25,20 +36,20 @@ type PIIPattern struct {
 
 // PIIMatch 表示检测到的PII匹配
 type PIIMatch struct {
-	Type        PIIPatternType `json:"type"`
-	Name        string         `json:"name"`
-	Value       string         `json:"value,omitempty"`   // 原始值（可脱敏）
-	StartIndex  int            `json:"start_index"`       // 开始位置
-	EndIndex    int            `json:"end_index"`         // 结束位置
-	Confidence  float64        `json:"confidence"`        // 置信度 (0.0-1.0)
+	Type       PIIPatternType `json:"type"`
+	Name       string         `json:"name"`
+	Value      string         `json:"value,omitempty"` // 原始值（可脱敏）
+	StartIndex int            `json:"start_index"`     // 开始位置
+	EndIndex   int            `json:"end_index"`       // 结束位置
+	Confidence float64        `json:"confidence"`      // 置信度 (0.0-1.0)
 }
 
 // PIIDetectionResult 表示PII检测结果
 type PIIDetectionResult struct {
-	HasPII      bool         `json:"has_pii"`
-	Matches     []PIIMatch   `json:"matches,omitempty"`
-	TotalCount  int          `json:"total_count"`
-	TypesFound  []PIIPatternType `json:"types_found,omitempty"`
+	HasPII     bool             `json:"has_pii"`
+	Matches    []PIIMatch       `json:"matches,omitempty"`
+	TotalCount int              `json:"total_count"`
+	TypesFound []PIIPatternType `json:"types_found,omitempty"`
 }
 
 // Detector 定义PII检测器接口
@@ -104,6 +115,13 @@ func (d *RegexDetector) Detect(ctx context.Context, text string) (*PIIDetectionR
 	matches := []PIIMatch{}
 	typesFoundMap := make(map[PIIPatternType]bool)
 
+	// 先收集所有模式的原始匹配
+	type rawMatch struct {
+		pattern *PIIPattern
+		start   int
+		end     int
+	}
+	raws := []rawMatch{}
 	for _, pattern := range d.patterns {
 		// 检查context是否已取消
 		if ctx.Err() != nil {
@@ -113,20 +131,45 @@ func (d *RegexDetector) Detect(ctx context.Context, text string) (*PIIDetectionR
 		// 查找所有匹配
 		locs := pattern.Pattern.FindAllStringIndex(text, -1)
 		for _, loc := range locs {
-			start, end := loc[0], loc[1]
-			value := text[start:end]
-
-			match := PIIMatch{
-				Type:       pattern.Type,
-				Name:       pattern.Name,
-				Value:      value,
-				StartIndex: start,
-				EndIndex:   end,
-				Confidence: 0.9, // 正则匹配的置信度固定为0.9
-			}
-			matches = append(matches, match)
-			typesFoundMap[pattern.Type] = true
+			raws = append(raws, rawMatch{pattern: pattern, start: loc[0], end: loc[1]})
 		}
+	}
+
+	// 按匹配长度降序处理，避免较短模式（如手机号）在较长模式（如身份证号）内部重复计数
+	sort.Slice(raws, func(i, j int) bool {
+		return raws[i].end-raws[i].start > raws[j].end-raws[j].start
+	})
+
+	for _, rm := range raws {
+		// 检查context是否已取消
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
+		// 跳过与已接受匹配重叠的匹配
+		overlap := false
+		for _, existing := range matches {
+			if rm.start < existing.EndIndex && rm.end > existing.StartIndex {
+				overlap = true
+				break
+			}
+		}
+		if overlap {
+			continue
+		}
+
+		value := text[rm.start:rm.end]
+
+		match := PIIMatch{
+			Type:       rm.pattern.Type,
+			Name:       rm.pattern.Name,
+			Value:      value,
+			StartIndex: rm.start,
+			EndIndex:   rm.end,
+			Confidence: 0.9, // 正则匹配的置信度固定为0.9
+		}
+		matches = append(matches, match)
+		typesFoundMap[rm.pattern.Type] = true
 	}
 
 	// 转换typesFoundMap为数组
@@ -249,7 +292,7 @@ func ValidatePIIPattern(pattern *PIIPattern) error {
 
 // String 实现Stringer接口
 func (m *PIIMatch) String() string {
-	return m.Name + ":" + m.Type
+	return m.Name + ":" + string(m.Type)
 }
 
 // String 实现Stringer接口
@@ -259,7 +302,7 @@ func (r *PIIDetectionResult) String() string {
 	}
 	return strings.Join([]string{
 		"PII detected:",
-		"  Total count:", string(r.TotalCount),
+		"  Total count:", strconv.Itoa(r.TotalCount),
 		"  Types:", strings.Join(func() []string {
 			types := make([]string, len(r.TypesFound))
 			for i, t := range r.TypesFound {

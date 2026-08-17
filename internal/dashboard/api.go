@@ -2,7 +2,6 @@ package dashboard
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -13,14 +12,16 @@ type API struct {
 	config    *Config
 	logReader *LogReader
 	stats     *StatsCollector
+	mux       *chi.Mux
+	apiV1     chi.Router
 }
 
 // Config holds dashboard configuration
 type Config struct {
-	AuditPath       string
-	AlertsPath      string
-	EncryptionKey   []byte
-	MaxLogLines     int
+	AuditPath        string
+	AlertsPath       string
+	EncryptionKey    []byte
+	MaxLogLines      int
 	EnableDecryption bool
 }
 
@@ -42,6 +43,9 @@ func NewAPI(cfg *Config) (*API, error) {
 
 // Router returns the chi router for the dashboard API
 func (a *API) Router() http.Handler {
+	if a.mux != nil {
+		return a.mux
+	}
 	r := chi.NewRouter()
 
 	// Middleware
@@ -67,6 +71,7 @@ func (a *API) Router() http.Handler {
 
 	// API routes
 	r.Route("/api/v1", func(r chi.Router) {
+		a.apiV1 = r
 		// Status and Health
 		r.Get("/status", a.handleStatus)
 		r.Get("/stats", a.handleStats)
@@ -91,7 +96,14 @@ func (a *API) Router() http.Handler {
 	// Serve static files (will be implemented in integration phase)
 	// r.Get("/dashboard/*", serveStaticFiles)
 
+	a.mux = r
 	return r
+}
+
+// MountConfigAPI mounts the configuration management routes onto the dashboard router
+func (a *API) MountConfigAPI(c *ConfigAPI) {
+	a.Router() // ensure mux exists
+	c.RegisterRoutes(a.apiV1)
 }
 
 // handleStatus returns gateway status
@@ -101,10 +113,10 @@ func (a *API) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"version":   "1.4.0",
 		"timestamp": getCurrentTimestamp(),
 		"features": map[string]bool{
-			"audit_enabled":        true,
-			"pii_detection":        true,
-			"content_safety":       true,
-			"alerting":             true,
+			"audit_enabled":  true,
+			"pii_detection":  true,
+			"content_safety": true,
+			"alerting":       true,
 		},
 	}
 
@@ -131,14 +143,15 @@ func (a *API) handleAuditLogs(w http.ResponseWriter, r *http.Request) {
 	// Parse query parameters
 	filter := ParseAuditLogFilter(r)
 
-	logs, total, err := a.logReader.ListLogs(ctx, filter)
+	// 按 request_id 聚合，一条请求一行
+	requests, total, err := a.logReader.ListRequests(ctx, filter)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to list audit logs")
 		return
 	}
 
 	response := map[string]interface{}{
-		"logs":  logs,
+		"logs":  requests,
 		"total": total,
 		"page":  filter.Page,
 		"size":  filter.Size,
@@ -152,17 +165,53 @@ func (a *API) handleAuditLogDetail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	requestID := chi.URLParam(r, "id")
 
-	log, err := a.logReader.GetLogDetail(ctx, requestID)
+	// 返回请求级摘要 + 该请求的全部审计事件
+	events, err := a.logReader.GetRequestEvents(ctx, requestID)
 	if err != nil {
-		if strings.Contains(err.Error(), "not found") {
-			writeError(w, http.StatusNotFound, "audit log not found")
-			return
-		}
 		writeError(w, http.StatusInternalServerError, "failed to get audit log")
 		return
 	}
+	if len(events) == 0 {
+		writeError(w, http.StatusNotFound, "audit log not found")
+		return
+	}
 
-	writeJSON(w, http.StatusOK, log)
+	summary := &RequestSummary{
+		ID:         requestID,
+		RequestID:  requestID,
+		Timestamp:  events[0].Timestamp,
+		Provider:   events[0].Provider,
+		Model:      events[0].Model,
+		Path:       events[0].Path,
+		StatusCode: events[0].StatusCode,
+		DurationMS: events[0].LatencyMs,
+		EventCount: len(events),
+	}
+	for _, log := range events {
+		summary.HasPII = summary.HasPII || log.PIIDetected
+		summary.HasContentSafety = summary.HasContentSafety || log.ContentSafety
+		if log.Event == "stream_chunk" {
+			summary.ChunkCount++
+		}
+		if log.Event == "error" && summary.Error == "" {
+			summary.Error = log.Error
+		}
+		switch log.Event {
+		case "stream_done", "response", "error":
+			if log.StatusCode != 0 {
+				summary.StatusCode = log.StatusCode
+			}
+			if log.LatencyMs > 0 {
+				summary.DurationMS = log.LatencyMs
+			}
+		}
+	}
+
+	type detail struct {
+		RequestSummary
+		Events []AuditLog `json:"events"`
+	}
+	writeJSON(w, http.StatusOK, detail{RequestSummary: *summary, Events: events})
 }
 
 // handlePIIViolations returns PII violations list

@@ -3,6 +3,7 @@ package audit
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -74,7 +75,7 @@ func TestAES256GCMEncryptor_InvalidKeyLength(t *testing.T) {
 			if err == nil {
 				t.Error("expected error for invalid key length")
 			}
-			if err != ErrInvalidKeyLength {
+			if !errors.Is(err, ErrInvalidKeyLength) {
 				t.Errorf("expected ErrInvalidKeyLength, got %v", err)
 			}
 		})
@@ -119,7 +120,7 @@ func TestAES256GCMEncryptor_InvalidCiphertext(t *testing.T) {
 	}
 
 	tests := []struct {
-		name      string
+		name       string
 		ciphertext string
 	}{
 		{"empty", ""},

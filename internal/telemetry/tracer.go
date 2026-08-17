@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"os"
 	"sync"
-	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc"
 	"go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp"
+	"go.opentelemetry.io/otel/exporters/stdout/stdouttrace"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/sdk/resource"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -25,26 +26,8 @@ var (
 	globalProvider   *sdktrace.TracerProvider
 )
 
-// Config holds telemetry configuration
-type Config struct {
-	Enabled       bool    `json:"enabled"`
-	ServiceName   string  `json:"service_name"`
-	ServiceVersion string `json:"service_version"`
-	Tracing       TracingConfig `json:"tracing"`
-}
-
-// TracingConfig holds tracing configuration
-type TracingConfig struct {
-	Enabled     bool    `json:"enabled"`
-	SampleRate  float64 `json:"sample_rate"`
-	Exporter    string  `json:"exporter"` // "otlp", "stdout", "noop"
-	Endpoint    string  `json:"endpoint"`
-	Insecure    bool    `json:"insecure"`
-	Headers     map[string]string `json:"headers"`
-}
-
 // InitTracer initializes the global tracer provider
-func InitTracer(cfg *Config) (func(context.Context) error, error) {
+func InitTracer(cfg *TelemetryConfig) (func(context.Context) error, error) {
 	if !cfg.Enabled || !cfg.Tracing.Enabled {
 		// Noop tracer
 		otel.SetTracerProvider(trace.NewNoopTracerProvider())
@@ -117,7 +100,7 @@ func createExporter(cfg TracingConfig) (sdktrace.SpanExporter, error) {
 
 	case "stdout":
 		// Stdout exporter for debugging
-		return sdktrace.NewConsoleExporter(os.Stdout), nil
+		return stdouttrace.New(stdouttrace.WithWriter(os.Stdout))
 
 	case "noop", "":
 		// Noop exporter
@@ -198,8 +181,8 @@ func StartContentSafetySpan(ctx context.Context, category string) (context.Conte
 	)
 }
 
-// RecordError records an error on the current span
-func RecordError(ctx context.Context, err error) {
+// RecordSpanError records an error on the current span
+func RecordSpanError(ctx context.Context, err error) {
 	span := trace.SpanFromContext(ctx)
 	if span.IsRecording() {
 		span.RecordError(err)

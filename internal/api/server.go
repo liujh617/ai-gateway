@@ -33,6 +33,7 @@ type Server struct {
 	clientModels         map[string]map[string]bool
 	maxBodyBytes         int64
 	audit                audit.Recorder
+	recordStreamChunks   bool
 	realtimeConfig       *wsproxy.Config
 	realtimeTokens       *realtoken.Store
 	realtimeClientQuotas *wsproxy.ClientQuota
@@ -53,6 +54,7 @@ type Options struct {
 	ClientModels          map[string][]string
 	MaxBodyBytes          int64
 	Audit                 audit.Recorder
+	RecordStreamChunks    bool
 	ResponseStore         *responsestore.Store
 	RealtimeConfig        *wsproxy.Config
 	Dialects              *providerdialect.Registry
@@ -119,6 +121,7 @@ func NewServer(modelRouter *router.ModelRouter, apiKey string, logger *slog.Logg
 		clientModels:       copyClientModels(opts.ClientModels),
 		maxBodyBytes:       opts.MaxBodyBytes,
 		audit:              opts.Audit,
+		recordStreamChunks: opts.RecordStreamChunks,
 		realtimeConfig:     opts.RealtimeConfig,
 		realtimeTokens:     realtoken.NewStore(),
 		responseStore:      opts.ResponseStore,

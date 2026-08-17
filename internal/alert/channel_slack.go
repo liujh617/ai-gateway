@@ -132,8 +132,8 @@ func (c *SlackChannel) buildSlackMessage(alert *Alert) map[string]interface{} {
 
 	// Build message
 	message := map[string]interface{}{
-		"username":   c.username,
-		"icon_emoji": c.iconEmoji,
+		"username":    c.username,
+		"icon_emoji":  c.iconEmoji,
 		"attachments": []map[string]interface{}{attachment},
 	}
 

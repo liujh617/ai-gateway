@@ -7,30 +7,29 @@ import (
 	"net/smtp"
 	"strings"
 	"text/template"
-	"time"
 )
 
 // EmailChannel sends alerts via SMTP email
 type EmailChannel struct {
-	name           string
-	smtpHost       string
-	smtpPort       int
-	smtpUser       string
-	smtpPassword   string
-	from           string
-	to             []string
+	name            string
+	smtpHost        string
+	smtpPort        int
+	smtpUser        string
+	smtpPassword    string
+	from            string
+	to              []string
 	subjectTemplate string
 }
 
 // EmailConfig configures email channel
 type EmailConfig struct {
-	SMTPHost       string   `json:"smtp_host"`
-	SMTPPort       int      `json:"smtp_port"`
-	SMTPUser       string   `json:"smtp_user"`
-	SMTPPassword   string   `json:"smtp_password"`
-	From           string   `json:"from"`
-	To             []string `json:"to"`
-	SubjectTemplate string  `json:"subject_template"`
+	SMTPHost        string   `json:"smtp_host"`
+	SMTPPort        int      `json:"smtp_port"`
+	SMTPUser        string   `json:"smtp_user"`
+	SMTPPassword    string   `json:"smtp_password"`
+	From            string   `json:"from"`
+	To              []string `json:"to"`
+	SubjectTemplate string   `json:"subject_template"`
 }
 
 // NewEmailChannel creates a new email channel
@@ -51,13 +50,13 @@ func NewEmailChannel(name string, config EmailConfig) (*EmailChannel, error) {
 	}
 
 	return &EmailChannel{
-		name:           name,
-		smtpHost:       config.SMTPHost,
-		smtpPort:       config.SMTPPort,
-		smtpUser:       config.SMTPUser,
-		smtpPassword:   config.SMTPPassword,
-		from:           config.From,
-		to:             config.To,
+		name:            name,
+		smtpHost:        config.SMTPHost,
+		smtpPort:        config.SMTPPort,
+		smtpUser:        config.SMTPUser,
+		smtpPassword:    config.SMTPPassword,
+		from:            config.From,
+		to:              config.To,
 		subjectTemplate: subjectTemplate,
 	}, nil
 }

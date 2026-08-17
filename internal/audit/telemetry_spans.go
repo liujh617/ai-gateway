@@ -28,11 +28,11 @@ func StartAuditSpan(ctx context.Context, event *Event) (context.Context, trace.S
 		attribute.String("audit.request_id", event.RequestID),
 		attribute.String("audit.client", event.Client),
 		attribute.String("audit.provider", event.Provider),
-		attribute.String("audit.model", event.Model),
+		attribute.String("audit.model", event.ExternalModel),
 	}
 
-	if event.StatusCode > 0 {
-		attrs = append(attrs, attribute.Int("audit.status_code", event.StatusCode))
+	if event.Status > 0 {
+		attrs = append(attrs, attribute.Int("audit.status_code", event.Status))
 	}
 
 	return tracer.Start(ctx, spanName, trace.WithAttributes(attrs...))
@@ -62,7 +62,11 @@ func SetPIISpanAttributes(span trace.Span, result *PIIDetectionResult, action PI
 		attribute.String("pii.action", string(action)),
 	)
 
-	for piiType, count := range result.TypeCounts {
+	piiTypeCounts := make(map[PIIPatternType]int)
+	for _, match := range result.Matches {
+		piiTypeCounts[match.Type]++
+	}
+	for piiType, count := range piiTypeCounts {
 		span.SetAttributes(attribute.Int("pii.count."+string(piiType), count))
 	}
 }
@@ -91,8 +95,8 @@ func SetContentSafetySpanAttributes(span trace.Span, result *ContentSafetyResult
 		attribute.String("content_safety.action", string(action)),
 	)
 
-	for category, violations := range result.CategoryViolations {
-		span.SetAttributes(attribute.Int("content_safety.count."+string(category), len(violations)))
+	for category, count := range result.ByCategory {
+		span.SetAttributes(attribute.Int("content_safety.count."+string(category), count))
 	}
 }
 

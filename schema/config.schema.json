@@ -159,6 +159,27 @@
           "type": "integer",
           "minimum": 0,
           "default": 0
+        },
+        "encryption": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false
+            },
+            "algorithm": {
+              "type": "string",
+              "enum": ["aes-256-gcm"]
+            },
+            "key_env": {
+              "type": "string"
+            }
+          }
+        },
+        "record_stream_chunks": {
+          "type": "boolean",
+          "default": false,
+          "description": "Record one audit event per SSE stream chunk. Disabled by default to keep audit files small."
         }
       }
     },

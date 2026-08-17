@@ -14,7 +14,7 @@ import (
 
 func TestJSONLRecorderEncryptsBodyWhenEncryptorProvided(t *testing.T) {
 	// 生成32字节测试密钥
-	key := "test-encryption-key-32-bytes!!"
+	key := "test-encryption-key-32-bytes!!!!"
 	encryptor, err := audit.NewAES256GCMEncryptor(key)
 	if err != nil {
 		t.Fatalf("NewAES256GCMEncryptor: %v", err)
@@ -30,11 +30,11 @@ func TestJSONLRecorderEncryptsBodyWhenEncryptorProvided(t *testing.T) {
 	// 记录包含敏感数据的审计事件
 	sensitiveBody := json.RawMessage(`{"messages":[{"role":"user","content":"secret data"}],"model":"gpt-4"}`)
 	rec.Record(context.Background(), audit.Event{
-		Timestamp:     time.Date(2026, 8, 3, 21, 20, 0, 0, time.UTC),
-		Event:         audit.EventRequest,
-		RequestID:     "req_encrypted",
-		Client:        "finance-team",
-		Body:          sensitiveBody,
+		Timestamp: time.Date(2026, 8, 3, 21, 20, 0, 0, time.UTC),
+		Event:     audit.EventRequest,
+		RequestID: "req_encrypted",
+		Client:    "finance-team",
+		Body:      sensitiveBody,
 	})
 
 	if err := rec.Close(); err != nil {
@@ -197,7 +197,7 @@ func TestJSONLRecorderHandlesEncryptionFailureGracefully(t *testing.T) {
 }
 
 func TestJSONLRecorderEncryptsLargeBody(t *testing.T) {
-	key := "test-encryption-key-32-bytes!!"
+	key := "test-encryption-key-32-bytes!!!!"
 	encryptor, err := audit.NewAES256GCMEncryptor(key)
 	if err != nil {
 		t.Fatalf("NewAES256GCMEncryptor: %v", err)
@@ -266,7 +266,7 @@ func TestJSONLRecorderEncryptsLargeBody(t *testing.T) {
 }
 
 func TestJSONLRecorderEncryptsEmptyBody(t *testing.T) {
-	key := "test-encryption-key-32-bytes!!"
+	key := "test-encryption-key-32-bytes!!!!"
 	encryptor, err := audit.NewAES256GCMEncryptor(key)
 	if err != nil {
 		t.Fatalf("NewAES256GCMEncryptor: %v", err)

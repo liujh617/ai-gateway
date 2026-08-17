@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"time"
 )
@@ -12,20 +13,24 @@ func writeJSON(w http.ResponseWriter, status int, data interface{}) {
 	json.NewEncoder(w).Encode(data)
 }
 
-// writeError writes error response
-func writeError(w http.ResponseWriter, status int, message string) {
+// writeError writes a JSON error response, optionally appending the error detail
+func writeError(w http.ResponseWriter, status int, message string, errs ...error) {
+	if len(errs) > 0 && errs[0] != nil {
+		message = fmt.Sprintf("%s: %v", message, errs[0])
+	}
 	writeJSON(w, status, map[string]string{
 		"error": message,
 	})
 }
 
+// writeError writes error response
 // getCurrentTimestamp returns current timestamp in ISO 8601 format
 func getCurrentTimestamp() string {
 	return time.Now().UTC().Format(time.RFC3339)
 }
 
 // ParsePIIViolationFilter parses query parameters into PIIViolationFilter
-func ParsePIIViolationFilter(r *interface{}) *PIIViolationFilter {
+func ParsePIIViolationFilter(r *http.Request) *PIIViolationFilter {
 	// TODO: Parse from http.Request query parameters
 	return &PIIViolationFilter{
 		Page: 1,
@@ -34,7 +39,7 @@ func ParsePIIViolationFilter(r *interface{}) *PIIViolationFilter {
 }
 
 // ParseContentSafetyViolationFilter parses query parameters into ContentSafetyViolationFilter
-func ParseContentSafetyViolationFilter(r *interface{}) *ContentSafetyViolationFilter {
+func ParseContentSafetyViolationFilter(r *http.Request) *ContentSafetyViolationFilter {
 	// TODO: Parse from http.Request query parameters
 	return &ContentSafetyViolationFilter{
 		Page: 1,
@@ -43,7 +48,7 @@ func ParseContentSafetyViolationFilter(r *interface{}) *ContentSafetyViolationFi
 }
 
 // ParseAlertFilter parses query parameters into AlertFilter
-func ParseAlertFilter(r *interface{}) *AlertFilter {
+func ParseAlertFilter(r *http.Request) *AlertFilter {
 	// TODO: Parse from http.Request query parameters
 	return &AlertFilter{
 		Page: 1,

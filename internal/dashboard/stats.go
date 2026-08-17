@@ -2,6 +2,7 @@ package dashboard
 
 import (
 	"context"
+	"strings"
 	"time"
 )
 
@@ -12,15 +13,17 @@ type StatsCollector struct {
 
 // SummaryStats represents overall gateway statistics
 type SummaryStats struct {
-	TotalRequests   int64            `json:"total_requests"`
-	TodayRequests   int64            `json:"today_requests"`
-	WeekRequests    int64            `json:"week_requests"`
-	MonthRequests   int64            `json:"month_requests"`
-	PIISummary      *PIISummary      `json:"pii_summary"`
-	ContentSummary  *ContentSummary  `json:"content_summary"`
-	AlertSummary    *AlertSummary    `json:"alert_summary"`
-	TopProviders    []ProviderStats  `json:"top_providers"`
-	TopModels       []ModelStats     `json:"top_models"`
+	TotalRequests   int64           `json:"total_requests"`
+	SuccessRequests int64           `json:"success_requests"`
+	FailedRequests  int64           `json:"failed_requests"`
+	TodayRequests   int64           `json:"today_requests"`
+	WeekRequests    int64           `json:"week_requests"`
+	MonthRequests   int64           `json:"month_requests"`
+	PIISummary      *PIISummary     `json:"pii_summary"`
+	ContentSummary  *ContentSummary `json:"content_summary"`
+	AlertSummary    *AlertSummary   `json:"alert_summary"`
+	TopProviders    []ProviderStats `json:"top_providers"`
+	TopModels       []ModelStats    `json:"top_models"`
 }
 
 // PIISummary represents PII detection summary
@@ -122,6 +125,8 @@ func (sc *StatsCollector) GetSummary(ctx context.Context) (*SummaryStats, error)
 			ByChannel: make(map[string]int64),
 			ByStatus:  make(map[string]int64),
 		},
+		TopProviders: []ProviderStats{},
+		TopModels:    []ModelStats{},
 	}
 
 	providerStats := make(map[string]*ProviderStats)
@@ -129,6 +134,13 @@ func (sc *StatsCollector) GetSummary(ctx context.Context) (*SummaryStats, error)
 
 	for _, log := range logs {
 		stats.TotalRequests++
+
+		switch {
+		case log.StatusCode >= 200 && log.StatusCode < 400:
+			stats.SuccessRequests++
+		case log.StatusCode > 0:
+			stats.FailedRequests++
+		}
 
 		if log.Timestamp.After(today) {
 			stats.TodayRequests++
@@ -185,19 +197,96 @@ func (sc *StatsCollector) GetSummary(ctx context.Context) (*SummaryStats, error)
 	return stats, nil
 }
 
+// PIIStatsResponse represents PII statistics for the dashboard
+type PIIStatsResponse struct {
+	TotalViolations  int64         `json:"total_violations"`
+	PhoneNumberCount int64         `json:"phone_number_count"`
+	IDCardCount      int64         `json:"id_card_count"`
+	BankCardCount    int64         `json:"bank_card_count"`
+	ByAction         []ActionCount `json:"by_action"`
+}
+
+// ActionCount represents an action-level count
+type ActionCount struct {
+	Action string `json:"action"`
+	Count  int64  `json:"count"`
+}
+
+// PIIViolation represents a single PII violation for the dashboard
+type PIIViolation struct {
+	ID        string `json:"id"`
+	Timestamp string `json:"timestamp"`
+	Type      string `json:"type"`
+	Action    string `json:"action"`
+	RequestID string `json:"request_id"`
+	Sample    string `json:"sample"`
+}
+
 // GetPIIViolations returns paginated PII violations
-func (sc *StatsCollector) GetPIIViolations(ctx context.Context, filter *PIIViolationFilter) ([]interface{}, int, error) {
-	// TODO: Implement PII violation filtering and pagination
-	return []interface{}{}, 0, nil
+func (sc *StatsCollector) GetPIIViolations(ctx context.Context, filter *PIIViolationFilter) ([]PIIViolation, int, error) {
+	logs, _, err := sc.logReader.ListLogs(ctx, &AuditLogFilter{Page: 1, Size: 100000})
+	if err != nil {
+		return nil, 0, err
+	}
+
+	var all []PIIViolation
+	for _, log := range logs {
+		if !log.PIIDetected {
+			continue
+		}
+		all = append(all, PIIViolation{
+			ID:        log.ID,
+			Timestamp: log.Timestamp.Format(time.RFC3339),
+			Type:      strings.Join(log.PIITypes, ","),
+			Action:    log.PIIAction,
+			RequestID: log.RequestID,
+			Sample:    log.Body,
+		})
+	}
+
+	total := len(all)
+	start := (filter.Page - 1) * filter.Size
+	end := start + filter.Size
+	if start >= total {
+		return []PIIViolation{}, total, nil
+	}
+	if end > total {
+		end = total
+	}
+	return all[start:end], total, nil
 }
 
 // GetPIIStats returns PII statistics
-func (sc *StatsCollector) GetPIIStats(ctx context.Context) (*PIISummary, error) {
-	// TODO: Implement detailed PII statistics
-	return &PIISummary{
-		ByType:   make(map[string]int64),
-		ByAction: make(map[string]int64),
-	}, nil
+func (sc *StatsCollector) GetPIIStats(ctx context.Context) (*PIIStatsResponse, error) {
+	logs, _, err := sc.logReader.ListLogs(ctx, &AuditLogFilter{Page: 1, Size: 100000})
+	if err != nil {
+		return nil, err
+	}
+
+	stats := &PIIStatsResponse{ByAction: []ActionCount{}}
+	actionCounts := make(map[string]int64)
+	for _, log := range logs {
+		if !log.PIIDetected {
+			continue
+		}
+		stats.TotalViolations++
+		actionCounts[log.PIIAction]++
+		for _, piiType := range log.PIITypes {
+			switch piiType {
+			case "phone_number":
+				stats.PhoneNumberCount++
+			case "id_card":
+				stats.IDCardCount++
+			case "bank_card_number":
+				stats.BankCardCount++
+			}
+		}
+	}
+	for action, count := range actionCounts {
+		stats.ByAction = append(stats.ByAction, ActionCount{Action: action, Count: count})
+	}
+
+	return stats, nil
 }
 
 // GetContentSafetyViolations returns paginated content safety violations

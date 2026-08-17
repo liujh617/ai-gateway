@@ -212,7 +212,9 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 		chunkEvent.UpstreamModel = upstreamModel
 		chunkEvent.Status = http.StatusOK
 		chunkEvent.Body = rawBody(fields)
-		s.audit.Record(r.Context(), chunkEvent)
+		if s.recordStreamChunks {
+			s.audit.Record(r.Context(), chunkEvent)
+		}
 		flusher.Flush()
 		return true
 	}

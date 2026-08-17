@@ -49,8 +49,8 @@ func init() {
 
 	alertDuration = prometheus.NewHistogramVec(
 		prometheus.HistogramOpts{
-			Name: "ai_gateway_alert_delivery_duration_seconds",
-			Help: "Time taken to deliver an alert",
+			Name:    "ai_gateway_alert_delivery_duration_seconds",
+			Help:    "Time taken to deliver an alert",
 			Buckets: []float64{0.01, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0},
 		},
 		[]string{"channel"},

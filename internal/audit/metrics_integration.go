@@ -8,8 +8,8 @@ import (
 
 var (
 	// Audit metrics
-	auditLogsTotal *prometheus.CounterVec
-	auditLogSize   *prometheus.GaugeVec
+	auditLogsTotal   *prometheus.CounterVec
+	auditLogSize     *prometheus.GaugeVec
 	auditErrorsTotal *prometheus.CounterVec
 
 	// PII metrics
@@ -153,10 +153,8 @@ func InstrumentPIIDetection(ctx context.Context, provider, model string, result 
 		return
 	}
 
-	for piiType, count := range result.TypeCounts {
-		for i := 0; i < count; i++ {
-			RecordPIIDetected(provider, model, string(piiType), string(action))
-		}
+	for _, match := range result.Matches {
+		RecordPIIDetected(provider, model, string(match.Type), string(action))
 	}
 
 	if action == PIIActionReject {
@@ -170,8 +168,8 @@ func InstrumentContentSafetyDetection(ctx context.Context, provider, model strin
 		return
 	}
 
-	for category, violations := range result.CategoryViolations {
-		for range violations {
+	for category, count := range result.ByCategory {
+		for i := 0; i < count; i++ {
 			RecordContentSafetyViolation(provider, model, string(category), string(action))
 		}
 	}

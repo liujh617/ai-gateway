@@ -58,7 +58,7 @@ func (a *ContentSafetyAuditor) AuditRequest(ctx context.Context, event *Event) e
 	SetContentSafetySpanAttributes(span, result, a.action)
 
 	// Record metrics
-	InstrumentContentSafetyDetection(spanCtx, event.Provider, event.Model, result, a.action)
+	InstrumentContentSafetyDetection(spanCtx, event.Provider, event.ExternalModel, result, a.action)
 
 	if !result.HasViolation {
 		return nil
@@ -142,6 +142,13 @@ func (r *ContentSafetyAuditorRecorder) Record(ctx context.Context, event Event) 
 		if err != nil {
 			r.auditor.logger.Error("Content safety detection failed", "error", err)
 		} else if result.HasViolation {
+			// 写入审计事件的内容安全检测结果
+			eventCopy.ContentSafetyHasViolation = true
+			eventCopy.ContentSafetyAction = string(r.auditor.action)
+			for category := range result.ByCategory {
+				eventCopy.ContentSafetyCategories = append(eventCopy.ContentSafetyCategories, category)
+			}
+
 			// 记录内容安全检测日志
 			r.auditor.logContentSafetyViolation(&eventCopy, result)
 
@@ -157,6 +164,11 @@ func (r *ContentSafetyAuditorRecorder) Record(ctx context.Context, event Event) 
 	r.recorder.Record(ctx, eventCopy)
 }
 
+// Close 实现Recorder接口
+func (r *ContentSafetyAuditorRecorder) Close() error {
+	return r.recorder.Close()
+}
+
 // ContentSafetyAwareJSONLRecorder 支持内容安全检测的JSONL记录器
 type ContentSafetyAwareJSONLRecorder struct {
 	*JSONLRecorder
@@ -167,7 +179,7 @@ type ContentSafetyAwareJSONLRecorder struct {
 
 // NewContentSafetyAwareJSONLRecorder 创建支持内容安全检测的JSONL记录器
 func NewContentSafetyAwareJSONLRecorder(path string, options JSONLRecorderOptions, detector ContentSafetyDetector, action ContentSafetyAction) (*ContentSafetyAwareJSONLRecorder, error) {
-	recorder, err := NewJSONLRecorderWithOptions(path, options)
+	recorder, err := NewJSONLRecorderWithOptions(path, options, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -215,10 +227,10 @@ func (r *ContentSafetyAwareJSONLRecorder) Record(ctx context.Context, event Even
 
 // ContentSafetySummary 内容安全检测摘要
 type ContentSafetySummary struct {
-	TotalEvents           int                          `json:"total_events"`
-	EventsWithViolation   int                          `json:"events_with_violation"`
-	ViolationCategoryCounts map[string]int             `json:"violation_category_counts"`
-	LastDetectedTime      time.Time                    `json:"last_detected_time,omitempty"`
+	TotalEvents             int            `json:"total_events"`
+	EventsWithViolation     int            `json:"events_with_violation"`
+	ViolationCategoryCounts map[string]int `json:"violation_category_counts"`
+	LastDetectedTime        time.Time      `json:"last_detected_time,omitempty"`
 }
 
 // NewContentSafetySummary 创建内容安全摘要

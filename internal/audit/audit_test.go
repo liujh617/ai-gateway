@@ -90,7 +90,7 @@ func TestJSONLRecorderWriteFailureDoesNotPanic(t *testing.T) {
 
 func TestJSONLRecorderRotatesWhenMaxFileBytesExceeded(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agent.jsonl")
-	rec, err := audit.NewJSONLRecorderWithOptions(path, audit.JSONLRecorderOptions{MaxFileBytes: 180})
+	rec, err := audit.NewJSONLRecorderWithOptions(path, audit.JSONLRecorderOptions{MaxFileBytes: 180}, nil)
 	if err != nil {
 		t.Fatalf("NewJSONLRecorderWithOptions: %v", err)
 	}

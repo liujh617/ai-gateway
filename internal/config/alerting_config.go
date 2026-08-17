@@ -7,12 +7,12 @@ import (
 
 // AlertingConfig configures the alerting system
 type AlertingConfig struct {
-	Enabled   bool            `json:"enabled"`
-	Channels  []ChannelConfig `json:"channels"`
-	Rules     []AlertRule     `json:"rules"`
-	RateLimit RateLimitConfig `json:"rate_limit"`
-	Retry     RetryConfig     `json:"retry"`
-	Storage   StorageConfig   `json:"storage"`
+	Enabled   bool                 `json:"enabled"`
+	Channels  []ChannelConfig      `json:"channels"`
+	Rules     []AlertRule          `json:"rules"`
+	RateLimit AlertRateLimitConfig `json:"rate_limit"`
+	Retry     RetryConfig          `json:"retry"`
+	Storage   StorageConfig        `json:"storage"`
 }
 
 // ChannelConfig configures an alert channel
@@ -34,11 +34,11 @@ type AlertRule struct {
 	Filters         map[string]interface{} `json:"filters,omitempty"`
 }
 
-// RateLimitConfig configures rate limiting
-type RateLimitConfig struct {
+// AlertRateLimitConfig configures rate limiting for alerting
+type AlertRateLimitConfig struct {
 	Enabled            bool `json:"enabled"`
 	MaxAlertsPerMinute int  `json:"max_alerts_per_minute"`
-	BurstSize         int  `json:"burst_size"`
+	BurstSize          int  `json:"burst_size"`
 }
 
 // RetryConfig configures retry behavior
@@ -50,9 +50,9 @@ type RetryConfig struct {
 
 // StorageConfig configures alert persistence
 type StorageConfig struct {
-	Enabled       bool   `json:"enabled"`
-	Path          string `json:"path"`
-	MaxFileBytes  int64  `json:"max_file_bytes"`
+	Enabled      bool   `json:"enabled"`
+	Path         string `json:"path"`
+	MaxFileBytes int64  `json:"max_file_bytes"`
 }
 
 // Validate validates the alerting configuration

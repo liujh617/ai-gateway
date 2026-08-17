@@ -7,28 +7,28 @@ import (
 
 func TestNewKeywordDetector(t *testing.T) {
 	tests := []struct {
-		name        string
-		threshold   Threshold
-		categories  []ContentSafetyCategory
-		wantLen     int
+		name       string
+		threshold  Threshold
+		categories []ContentSafetyCategory
+		wantLen    int
 	}{
 		{
-			name:        "default_categories",
-			threshold:   ThresholdMedium,
-			categories:  nil,
-			wantLen:     4, // 默认4个类别
+			name:       "default_categories",
+			threshold:  ThresholdMedium,
+			categories: nil,
+			wantLen:    4, // 默认4个类别
 		},
 		{
-			name:        "custom_categories",
-			threshold:   ThresholdLow,
-			categories:  []ContentSafetyCategory{CategoryPolitics, CategoryViolence},
-			wantLen:     2,
+			name:       "custom_categories",
+			threshold:  ThresholdLow,
+			categories: []ContentSafetyCategory{CategoryPolitics, CategoryViolence},
+			wantLen:    2,
 		},
 		{
-			name:        "high_threshold",
-			threshold:   ThresholdHigh,
-			categories:  []ContentSafetyCategory{CategoryAdvertising},
-			wantLen:     1,
+			name:       "high_threshold",
+			threshold:  ThresholdHigh,
+			categories: []ContentSafetyCategory{CategoryAdvertising},
+			wantLen:    1,
 		},
 	}
 

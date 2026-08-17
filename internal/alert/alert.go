@@ -9,8 +9,8 @@ import (
 type Alert struct {
 	ID          string                 `json:"id"`
 	Timestamp   time.Time              `json:"timestamp"`
-	Source      string                 `json:"source"`       // "pii_detection", "content_safety"
-	Severity     string                 `json:"severity"`     // "low", "medium", "high", "critical"
+	Source      string                 `json:"source"`   // "pii_detection", "content_safety"
+	Severity    string                 `json:"severity"` // "low", "medium", "high", "critical"
 	Title       string                 `json:"title"`
 	Description string                 `json:"description"`
 	RequestID   string                 `json:"request_id,omitempty"`
@@ -42,10 +42,10 @@ type Channel interface {
 type AlertRule struct {
 	Name            string                 `json:"name"`
 	Enabled         bool                   `json:"enabled"`
-	Source          string                 `json:"source"`           // "pii_detection", "content_safety"
-	Severity        string                 `json:"severity"`         // "low", "medium", "high", "critical"
-	CooldownMinutes int                    `json:"cooldown_minutes"` // Prevent alert spam
-	Channels        []string               `json:"channels"`         // Channel names to notify
+	Source          string                 `json:"source"`            // "pii_detection", "content_safety"
+	Severity        string                 `json:"severity"`          // "low", "medium", "high", "critical"
+	CooldownMinutes int                    `json:"cooldown_minutes"`  // Prevent alert spam
+	Channels        []string               `json:"channels"`          // Channel names to notify
 	Filters         map[string]interface{} `json:"filters,omitempty"` // Optional filters
 }
 
@@ -71,7 +71,7 @@ type AlertManagerOptions struct {
 type RateLimitConfig struct {
 	Enabled            bool `json:"enabled"`
 	MaxAlertsPerMinute int  `json:"max_alerts_per_minute"`
-	BurstSize         int  `json:"burst_size"`
+	BurstSize          int  `json:"burst_size"`
 }
 
 // RetryConfig configures retry behavior
@@ -83,9 +83,9 @@ type RetryConfig struct {
 
 // StorageConfig configures alert persistence
 type StorageConfig struct {
-	Enabled       bool   `json:"enabled"`
-	Path          string `json:"path"`
-	MaxFileBytes  int64  `json:"max_file_bytes"`
+	Enabled      bool   `json:"enabled"`
+	Path         string `json:"path"`
+	MaxFileBytes int64  `json:"max_file_bytes"`
 }
 
 // Severity levels
@@ -115,7 +115,7 @@ func DefaultConfig() AlertManagerOptions {
 		RateLimit: RateLimitConfig{
 			Enabled:            true,
 			MaxAlertsPerMinute: 10,
-			BurstSize:         20,
+			BurstSize:          20,
 		},
 		Retry: RetryConfig{
 			Enabled:           true,
@@ -123,9 +123,9 @@ func DefaultConfig() AlertManagerOptions {
 			RetryDelaySeconds: 5,
 		},
 		Storage: StorageConfig{
-			Enabled:       true,
-			Path:          "data/alerts.jsonl",
-			MaxFileBytes:  100 * 1024 * 1024, // 100MB
+			Enabled:      true,
+			Path:         "data/alerts.jsonl",
+			MaxFileBytes: 100 * 1024 * 1024, // 100MB
 		},
 	}
 }

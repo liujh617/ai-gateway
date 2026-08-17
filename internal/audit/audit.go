@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,16 @@ type Event struct {
 	Body               json.RawMessage `json:"body,omitempty"`
 	BodyEncrypted      bool            `json:"body_encrypted,omitempty"` // 标记Body是否加密
 	Error              string          `json:"error,omitempty"`
+
+	// PII 检测结果
+	PIIHasDetected bool       `json:"has_pii,omitempty"`
+	PIIMatches     []PIIMatch `json:"pii_matches,omitempty"`
+	PIIAction      string     `json:"pii_action,omitempty"`
+
+	// 内容安全检测结果
+	ContentSafetyHasViolation bool                    `json:"has_content_safety,omitempty"`
+	ContentSafetyCategories   []ContentSafetyCategory `json:"content_safety_categories,omitempty"`
+	ContentSafetyAction       string                  `json:"content_safety_action,omitempty"`
 }
 
 type Recorder interface {
@@ -115,7 +126,7 @@ func (r *JSONLRecorder) Record(ctx context.Context, event Event) {
 			event.BodyEncrypted = false
 		} else {
 			// 用加密后的字符串替换Body
-			event.Body = json.RawMessage(encryptedBody)
+			event.Body = json.RawMessage(strconv.Quote(encryptedBody))
 			event.BodyEncrypted = true
 		}
 	}

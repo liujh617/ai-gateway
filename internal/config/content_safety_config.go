@@ -25,18 +25,18 @@ const (
 
 // CustomKeywordsConfig 自定义关键词配置
 type CustomKeywordsConfig struct {
-	Enabled bool     `json:"enabled"`        // 是否启用自定义关键词
+	Enabled bool     `json:"enabled"`         // 是否启用自定义关键词
 	Paths   []string `json:"paths,omitempty"` // 关键词文件路径列表
 }
 
 // ContentSafetyConfig 内容安全检测配置
 type ContentSafetyConfig struct {
-	Enabled         bool                  `json:"enabled"`           // 是否启用内容安全检测
-	Action          string                `json:"action"`            // 检测到违规时的动作：alert/reject/allow
-	Categories      []string              `json:"categories"`        // 检测类别：politics/pornography/violence/advertising
-	CustomKeywords  CustomKeywordsConfig  `json:"custom_keywords"`   // 自定义关键词配置
-	LogMatches      bool                  `json:"log_matches"`       // 是否记录匹配的关键词
-	Threshold       string                `json:"threshold"`         // 阈值级别：low/medium/high
+	Enabled        bool                 `json:"enabled"`         // 是否启用内容安全检测
+	Action         string               `json:"action"`          // 检测到违规时的动作：alert/reject/allow
+	Categories     []string             `json:"categories"`      // 检测类别：politics/pornography/violence/advertising
+	CustomKeywords CustomKeywordsConfig `json:"custom_keywords"` // 自定义关键词配置
+	LogMatches     bool                 `json:"log_matches"`     // 是否记录匹配的关键词
+	Threshold      string               `json:"threshold"`       // 阈值级别：low/medium/high
 }
 
 // DefaultContentSafetyConfig 返回默认内容安全配置

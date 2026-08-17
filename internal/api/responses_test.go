@@ -980,7 +980,7 @@ func TestResponsesMetricsUseResponsesPath(t *testing.T) {
 
 func TestResponsesStreamAuditsTypedEvents(t *testing.T) {
 	recorder := &memoryAuditRecorder{}
-	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: recorder})
+	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: recorder, RecordStreamChunks: true})
 	rr := doResponsesJSON(handler, `{"model":"test-model","input":"hello","stream":true}`, true)
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
