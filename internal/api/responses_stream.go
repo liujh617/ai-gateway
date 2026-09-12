@@ -84,6 +84,12 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 	requestEvent.PreviousResponseID, requestEvent.Body = req.PreviousResponseID, rawBody(req)
 	s.audit.Record(r.Context(), requestEvent)
 
+	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+		middleware.SetLogRoute(r.Context(), req.Model, "", "")
+		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.InvalidRequest(msg, ""))
+		return
+	}
+
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")

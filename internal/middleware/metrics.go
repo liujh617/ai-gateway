@@ -16,9 +16,9 @@ import (
 type Metrics struct {
 	mu                  sync.Mutex
 	requests            map[metricKey]requestMetric
-	tokens              map[tokenMetricKey]int64
-	costs               map[costMetricKey]float64
-	rateLimitRejections map[rateLimitRejectionMetricKey]int64
+	tokens              map[TokenMetricKey]int64
+	costs               map[CostMetricKey]float64
+	rateLimitRejections map[RateLimitRejectionMetricKey]int64
 	circuitOpen         map[circuitOpenMetricKey]int64
 	fallbacks           map[fallbackMetricKey]int64
 	health              map[string]bool
@@ -52,7 +52,7 @@ type requestMetric struct {
 	DurationSeconds float64
 }
 
-type tokenMetricKey struct {
+type TokenMetricKey struct {
 	Path     string
 	Model    string
 	Provider string
@@ -60,7 +60,7 @@ type tokenMetricKey struct {
 	Client   string
 }
 
-type costMetricKey struct {
+type CostMetricKey struct {
 	Path     string
 	Model    string
 	Provider string
@@ -68,9 +68,10 @@ type costMetricKey struct {
 	Client   string
 }
 
-type rateLimitRejectionMetricKey struct {
+type RateLimitRejectionMetricKey struct {
 	Path   string
 	Client string
+	Level  string // "client" 或 "user"，标识触发限流的层级
 }
 
 type circuitOpenMetricKey struct {
@@ -91,9 +92,9 @@ type fallbackMetricKey struct {
 func NewMetrics() *Metrics {
 	return &Metrics{
 		requests:            make(map[metricKey]requestMetric),
-		tokens:              make(map[tokenMetricKey]int64),
-		costs:               make(map[costMetricKey]float64),
-		rateLimitRejections: make(map[rateLimitRejectionMetricKey]int64),
+		tokens:              make(map[TokenMetricKey]int64),
+		costs:               make(map[CostMetricKey]float64),
+		rateLimitRejections: make(map[RateLimitRejectionMetricKey]int64),
 		circuitOpen:         make(map[circuitOpenMetricKey]int64),
 		fallbacks:           make(map[fallbackMetricKey]int64),
 		health:              make(map[string]bool),
@@ -148,7 +149,7 @@ func (m *Metrics) ObserveTokens(path, model, providerName, tokenType, client str
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	key := tokenMetricKey{
+	key := TokenMetricKey{
 		Path:     routes.NormalizePath(path),
 		Model:    model,
 		Provider: providerName,
@@ -165,7 +166,7 @@ func (m *Metrics) ObserveTokenCostUSD(path, model, providerName, tokenType, clie
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	key := costMetricKey{
+	key := CostMetricKey{
 		Path:     routes.NormalizePath(path),
 		Model:    model,
 		Provider: providerName,
@@ -175,19 +176,23 @@ func (m *Metrics) ObserveTokenCostUSD(path, model, providerName, tokenType, clie
 	m.costs[key] += cost
 }
 
-func (m *Metrics) ObserveRateLimitRejection(path, client string) {
+func (m *Metrics) ObserveRateLimitRejection(path, client, level string) {
 	if m == nil {
 		return
 	}
 	if client == "" {
 		client = "unconfigured"
 	}
+	if level == "" {
+		level = "client"
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	key := rateLimitRejectionMetricKey{
+	key := RateLimitRejectionMetricKey{
 		Path:   routes.NormalizePath(path),
 		Client: client,
+		Level:  level,
 	}
 	m.rateLimitRejections[key]++
 }
@@ -244,7 +249,7 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		return
 	}
 
-	snapshot := m.snapshot()
+	snapshot := m.RequestSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_http_requests_total Total HTTP requests.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_http_requests_total counter")
 	for _, item := range snapshot {
@@ -271,7 +276,7 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		)
 	}
 
-	tokenSnapshot := m.tokenSnapshot()
+	tokenSnapshot := m.TokenSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_tokens_total Total provider-reported tokens.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_tokens_total counter")
 	for _, item := range tokenSnapshot {
@@ -286,7 +291,7 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		)
 	}
 
-	costSnapshot := m.costSnapshot()
+	costSnapshot := m.CostSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_token_cost_usd_total Total provider-reported token cost in USD.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_token_cost_usd_total counter")
 	for _, item := range costSnapshot {
@@ -301,19 +306,20 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		)
 	}
 
-	rateLimitRejectionSnapshot := m.rateLimitRejectionSnapshot()
+	rateLimitRejectionSnapshot := m.RateLimitRejectionSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_rate_limit_rejections_total Total gateway rate limit rejections.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_rate_limit_rejections_total counter")
 	for _, item := range rateLimitRejectionSnapshot {
 		fmt.Fprintf(w,
-			"open_ai_gateway_rate_limit_rejections_total{path=%q,client=%q} %d\n",
+			"open_ai_gateway_rate_limit_rejections_total{path=%q,client=%q,level=%q} %d\n",
 			item.Key.Path,
 			item.Key.Client,
+			item.Key.Level,
 			item.Value,
 		)
 	}
 
-	circuitOpenSnapshot := m.circuitOpenSnapshot()
+	circuitOpenSnapshot := m.CircuitOpenSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_provider_circuit_open_total Total provider attempts skipped because the circuit was open.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_provider_circuit_open_total counter")
 	for _, item := range circuitOpenSnapshot {
@@ -327,7 +333,7 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		)
 	}
 
-	fallbackSnapshot := m.fallbackSnapshot()
+	fallbackSnapshot := m.FallbackSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_provider_fallbacks_total Total provider fallback attempts.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_provider_fallbacks_total counter")
 	for _, item := range fallbackSnapshot {
@@ -342,7 +348,7 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 		)
 	}
 
-	healthSnapshot := m.healthSnapshot()
+	healthSnapshot := m.HealthSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_provider_health_status Current provider health status.")
 	fmt.Fprintln(w, "# TYPE open_ai_gateway_provider_health_status gauge")
 	for _, item := range healthSnapshot {
@@ -385,18 +391,21 @@ func (m *Metrics) responseStoreSnapshot() responsestore.Stats {
 	return store.Snapshot()
 }
 
-type metricSnapshotItem struct {
+type RequestMetricItem struct {
 	Key   metricKey
 	Value requestMetric
 }
 
-func (m *Metrics) snapshot() []metricSnapshotItem {
+func (m *Metrics) RequestSnapshot() []RequestMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]metricSnapshotItem, 0, len(m.requests))
+	items := make([]RequestMetricItem, 0, len(m.requests))
 	for key, value := range m.requests {
-		items = append(items, metricSnapshotItem{Key: key, Value: value})
+		items = append(items, RequestMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -415,18 +424,21 @@ func (m *Metrics) snapshot() []metricSnapshotItem {
 	return items
 }
 
-type tokenMetricSnapshotItem struct {
-	Key   tokenMetricKey
+type TokenMetricItem struct {
+	Key   TokenMetricKey
 	Value int64
 }
 
-func (m *Metrics) tokenSnapshot() []tokenMetricSnapshotItem {
+func (m *Metrics) TokenSnapshot() []TokenMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]tokenMetricSnapshotItem, 0, len(m.tokens))
+	items := make([]TokenMetricItem, 0, len(m.tokens))
 	for key, value := range m.tokens {
-		items = append(items, tokenMetricSnapshotItem{Key: key, Value: value})
+		items = append(items, TokenMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -448,18 +460,21 @@ func (m *Metrics) tokenSnapshot() []tokenMetricSnapshotItem {
 	return items
 }
 
-type costMetricSnapshotItem struct {
-	Key   costMetricKey
+type CostMetricItem struct {
+	Key   CostMetricKey
 	Value float64
 }
 
-func (m *Metrics) costSnapshot() []costMetricSnapshotItem {
+func (m *Metrics) CostSnapshot() []CostMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]costMetricSnapshotItem, 0, len(m.costs))
+	items := make([]CostMetricItem, 0, len(m.costs))
 	for key, value := range m.costs {
-		items = append(items, costMetricSnapshotItem{Key: key, Value: value})
+		items = append(items, CostMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -481,28 +496,31 @@ func (m *Metrics) costSnapshot() []costMetricSnapshotItem {
 	return items
 }
 
-type fallbackMetricSnapshotItem struct {
+type FallbackMetricItem struct {
 	Key   fallbackMetricKey
 	Value int64
 }
 
-type rateLimitRejectionMetricSnapshotItem struct {
-	Key   rateLimitRejectionMetricKey
+type RateLimitRejectionMetricItem struct {
+	Key   RateLimitRejectionMetricKey
 	Value int64
 }
 
-type circuitOpenMetricSnapshotItem struct {
+type CircuitOpenMetricItem struct {
 	Key   circuitOpenMetricKey
 	Value int64
 }
 
-func (m *Metrics) rateLimitRejectionSnapshot() []rateLimitRejectionMetricSnapshotItem {
+func (m *Metrics) RateLimitRejectionSnapshot() []RateLimitRejectionMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]rateLimitRejectionMetricSnapshotItem, 0, len(m.rateLimitRejections))
+	items := make([]RateLimitRejectionMetricItem, 0, len(m.rateLimitRejections))
 	for key, value := range m.rateLimitRejections {
-		items = append(items, rateLimitRejectionMetricSnapshotItem{Key: key, Value: value})
+		items = append(items, RateLimitRejectionMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -515,13 +533,16 @@ func (m *Metrics) rateLimitRejectionSnapshot() []rateLimitRejectionMetricSnapsho
 	return items
 }
 
-func (m *Metrics) circuitOpenSnapshot() []circuitOpenMetricSnapshotItem {
+func (m *Metrics) CircuitOpenSnapshot() []CircuitOpenMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]circuitOpenMetricSnapshotItem, 0, len(m.circuitOpen))
+	items := make([]CircuitOpenMetricItem, 0, len(m.circuitOpen))
 	for key, value := range m.circuitOpen {
-		items = append(items, circuitOpenMetricSnapshotItem{Key: key, Value: value})
+		items = append(items, CircuitOpenMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -540,13 +561,16 @@ func (m *Metrics) circuitOpenSnapshot() []circuitOpenMetricSnapshotItem {
 	return items
 }
 
-func (m *Metrics) fallbackSnapshot() []fallbackMetricSnapshotItem {
+func (m *Metrics) FallbackSnapshot() []FallbackMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]fallbackMetricSnapshotItem, 0, len(m.fallbacks))
+	items := make([]FallbackMetricItem, 0, len(m.fallbacks))
 	for key, value := range m.fallbacks {
-		items = append(items, fallbackMetricSnapshotItem{Key: key, Value: value})
+		items = append(items, FallbackMetricItem{Key: key, Value: value})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		left := items[i].Key
@@ -568,18 +592,21 @@ func (m *Metrics) fallbackSnapshot() []fallbackMetricSnapshotItem {
 	return items
 }
 
-type healthMetricSnapshotItem struct {
+type HealthMetricItem struct {
 	Provider string
 	Healthy  bool
 }
 
-func (m *Metrics) healthSnapshot() []healthMetricSnapshotItem {
+func (m *Metrics) HealthSnapshot() []HealthMetricItem {
+	if m == nil {
+		return nil
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	items := make([]healthMetricSnapshotItem, 0, len(m.health))
+	items := make([]HealthMetricItem, 0, len(m.health))
 	for providerName, healthy := range m.health {
-		items = append(items, healthMetricSnapshotItem{Provider: providerName, Healthy: healthy})
+		items = append(items, HealthMetricItem{Provider: providerName, Healthy: healthy})
 	}
 	sort.Slice(items, func(i, j int) bool {
 		return items[i].Provider < items[j].Provider

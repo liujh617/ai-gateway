@@ -5,15 +5,19 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	gwmiddleware "open-ai-gateway/internal/middleware"
 )
 
 // API represents the dashboard API server
 type API struct {
-	config    *Config
-	logReader *LogReader
-	stats     *StatsCollector
-	mux       *chi.Mux
-	apiV1     chi.Router
+	config      *Config
+	logReader   *LogReader
+	stats       *StatsCollector
+	metrics     *gwmiddleware.Metrics
+	rateLimiter *gwmiddleware.RateLimiter
+	mux         *chi.Mux
+	apiV1       chi.Router
 }
 
 // Config holds dashboard configuration
@@ -23,6 +27,8 @@ type Config struct {
 	EncryptionKey    []byte
 	MaxLogLines      int
 	EnableDecryption bool
+	Metrics          *gwmiddleware.Metrics
+	RateLimiter      *gwmiddleware.RateLimiter
 }
 
 // NewAPI creates a new dashboard API instance
@@ -35,9 +41,11 @@ func NewAPI(cfg *Config) (*API, error) {
 	stats := NewStatsCollector(logReader)
 
 	return &API{
-		config:    cfg,
-		logReader: logReader,
-		stats:     stats,
+		config:      cfg,
+		logReader:   logReader,
+		stats:       stats,
+		metrics:     cfg.Metrics,
+		rateLimiter: cfg.RateLimiter,
 	}, nil
 }
 
@@ -75,6 +83,9 @@ func (a *API) Router() http.Handler {
 		// Status and Health
 		r.Get("/status", a.handleStatus)
 		r.Get("/stats", a.handleStats)
+
+		// Usage / traffic control
+		r.Get("/usage", a.handleUsage)
 
 		// Audit Logs
 		r.Get("/audit/logs", a.handleAuditLogs)

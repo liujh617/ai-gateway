@@ -62,6 +62,9 @@ type GatewayClientConfig struct {
 	APIKey    string                `json:"api_key"`
 	Models    []string              `json:"models"`
 	RateLimit ClientRateLimitConfig `json:"rate_limit"`
+	// UserRateLimit 覆盖该 client 下每个 end-user 的 RPM；
+	// RequestsPerMinute 显式为 0 表示关闭该 client 的 user 级限流。
+	UserRateLimit ClientRateLimitConfig `json:"user_rate_limit"`
 }
 
 type ClientRateLimitConfig struct {
@@ -93,6 +96,9 @@ type PricingConfig struct {
 
 type RateLimitConfig struct {
 	RequestsPerMinute int `json:"requests_per_minute"`
+	// UserRequestsPerMinute 是所有 client 共享的每 end-user 默认 RPM；
+	// 0 表示默认不启用 end-user 级限流。
+	UserRequestsPerMinute int `json:"user_requests_per_minute"`
 }
 
 type ProviderHealthConfig struct {
@@ -198,6 +204,7 @@ type CheckReport struct {
 	AuditEncryptionEnabled         bool                     `json:"audit_encryption_enabled"`
 	AuditEncryptionAlgorithm       string                   `json:"audit_encryption_algorithm"`
 	RateLimitRequestsPerMinute     int                      `json:"rate_limit_requests_per_minute"`
+	RateLimitUserRequestsPerMinute int                      `json:"rate_limit_user_requests_per_minute"`
 	ProviderHealthFailureThreshold int                      `json:"provider_health_failure_threshold"`
 	ProviderHealthCooldownSeconds  int                      `json:"provider_health_cooldown_seconds"`
 	ResponseStore                  ResponseStoreSummary     `json:"response_store"`
@@ -231,9 +238,10 @@ type ReasoningEnvelopeSummary struct {
 }
 
 type GatewayClientSummary struct {
-	Name                       string   `json:"name"`
-	Models                     []string `json:"models"`
-	RateLimitRequestsPerMinute *int     `json:"rate_limit_requests_per_minute"`
+	Name                           string   `json:"name"`
+	Models                         []string `json:"models"`
+	RateLimitRequestsPerMinute     *int     `json:"rate_limit_requests_per_minute"`
+	UserRateLimitRequestsPerMinute *int     `json:"user_rate_limit_requests_per_minute"`
 }
 
 type ProviderSummary struct {
@@ -383,9 +391,10 @@ func (c *Config) CheckReport() CheckReport {
 
 	for _, client := range c.GatewayAPIClients() {
 		report.GatewayClients = append(report.GatewayClients, GatewayClientSummary{
-			Name:                       client.Name,
-			Models:                     append([]string(nil), client.Models...),
-			RateLimitRequestsPerMinute: copyIntPointer(client.RateLimit.RequestsPerMinute),
+			Name:                           client.Name,
+			Models:                         append([]string(nil), client.Models...),
+			RateLimitRequestsPerMinute:     copyIntPointer(client.RateLimit.RequestsPerMinute),
+			UserRateLimitRequestsPerMinute: copyIntPointer(client.UserRateLimit.RequestsPerMinute),
 		})
 	}
 
@@ -621,6 +630,9 @@ func (c *Config) Validate() error {
 	}
 	if c.RateLimit.RequestsPerMinute < 0 {
 		return fmt.Errorf("rate_limit.requests_per_minute must be non-negative")
+	}
+	if c.RateLimit.UserRequestsPerMinute < 0 {
+		return fmt.Errorf("rate_limit.user_requests_per_minute must be non-negative")
 	}
 	if c.ProviderHealth.FailureThreshold < 0 {
 		return fmt.Errorf("provider_health.failure_threshold must be non-negative")
@@ -1076,6 +1088,33 @@ func (c *Config) GatewayAPIClients() []GatewayClientConfig {
 	}}
 }
 
+// ClientRateLimitMap returns per-client requests-per-minute overrides derived
+// from GatewayAPIClients. Clients without an explicit override are absent.
+func (c *Config) ClientRateLimitMap() map[string]int {
+	clients := c.GatewayAPIClients()
+	limits := make(map[string]int, len(clients))
+	for _, client := range clients {
+		if client.RateLimit.RequestsPerMinute != nil {
+			limits[client.Name] = *client.RateLimit.RequestsPerMinute
+		}
+	}
+	return limits
+}
+
+// ClientUserRateLimitMap returns per-client end-user requests-per-minute
+// overrides. Clients without an explicit override inherit the global default
+// and are absent; an explicit 0 disables end-user limiting for that client.
+func (c *Config) ClientUserRateLimitMap() map[string]int {
+	clients := c.GatewayAPIClients()
+	limits := make(map[string]int, len(clients))
+	for _, client := range clients {
+		if client.UserRateLimit.RequestsPerMinute != nil {
+			limits[client.Name] = *client.UserRateLimit.RequestsPerMinute
+		}
+	}
+	return limits
+}
+
 func validateGatewayAPIKey(key string) error {
 	if key == "" {
 		return nil
@@ -1124,6 +1163,9 @@ func validateGatewayAPIClients(clients []GatewayClientConfig) error {
 		}
 		if client.RateLimit.RequestsPerMinute != nil && *client.RateLimit.RequestsPerMinute < 0 {
 			return fmt.Errorf("api_clients[%d].rate_limit.requests_per_minute must be non-negative", index)
+		}
+		if client.UserRateLimit.RequestsPerMinute != nil && *client.UserRateLimit.RequestsPerMinute < 0 {
+			return fmt.Errorf("api_clients[%d].user_rate_limit.requests_per_minute must be non-negative", index)
 		}
 		for modelIndex, model := range client.Models {
 			if strings.TrimSpace(model) == "" {

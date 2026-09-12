@@ -8,6 +8,7 @@ import AuditLogs from './pages/AuditLogs'
 import PII from './pages/PII'
 import ContentSafety from './pages/ContentSafety'
 import Alerts from './pages/Alerts'
+import Usage from './pages/Usage'
 import Configuration from './pages/Configuration'
 
 const App: React.FC = () => {
@@ -22,6 +23,7 @@ const App: React.FC = () => {
             <Route path="pii" element={<PII />} />
             <Route path="content-safety" element={<ContentSafety />} />
             <Route path="alerts" element={<Alerts />} />
+            <Route path="usage" element={<Usage />} />
             <Route path="configuration" element={<Configuration />} />
           </Route>
         </Routes>

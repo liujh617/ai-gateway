@@ -72,6 +72,12 @@ func (s *Server) handleNonStreamingResponse(w http.ResponseWriter, r *http.Reque
 	requestEvent.Body = rawBody(req)
 	s.audit.Record(r.Context(), requestEvent)
 
+	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+		middleware.SetLogRoute(r.Context(), req.Model, "", "")
+		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.InvalidRequest(msg, ""))
+		return
+	}
+
 	ctx, cancel := context.WithTimeout(r.Context(), s.requestTimeout)
 	defer cancel()
 	result, usedAttempt, executeErr := s.executeResponseDialect(ctx, r, req.Model, combined, attempts)

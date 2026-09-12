@@ -80,7 +80,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	auditRecorder, err := buildAuditRecorder(cfg)
+	piiDetector, contentSafetyDetector, err := buildDetectors(cfg)
+	if err != nil {
+		logger.Error("failed to configure request detectors", "error", err)
+		os.Exit(1)
+	}
+	auditRecorder, err := buildAuditRecorder(cfg, piiDetector, contentSafetyDetector)
 	if err != nil {
 		logger.Error("failed to configure audit", "error", err)
 		os.Exit(1)
@@ -91,19 +96,31 @@ func main() {
 		}
 	}()
 
+	rateLimiter := middleware.NewTieredRateLimiter(
+		cfg.RateLimit.RequestsPerMinute,
+		cfg.ClientRateLimitMap(),
+		cfg.RateLimit.UserRequestsPerMinute,
+		cfg.ClientUserRateLimitMap(),
+	)
+	metrics := middleware.NewMetrics()
 	apiServer := api.NewServer(modelRouter, cfg.APIKey, logger, api.Options{
 		RequestTimeout: cfg.RequestTimeout(),
 		StreamTimeout:  cfg.StreamTimeout(),
-		RateLimiter:    middleware.NewClientRateLimiter(cfg.RateLimit.RequestsPerMinute, gatewayClientRateLimits(cfg)),
+		RateLimiter:    rateLimiter,
+		Metrics:        metrics,
 		Credentials:    gatewayCredentials(cfg),
 		ClientModels:   gatewayClientModels(cfg),
 		ProviderHealthOptions: api.ProviderHealthOptions{
 			FailureThreshold: cfg.ProviderHealth.FailureThreshold,
 			Cooldown:         cfg.ProviderHealthCooldown(),
 		},
-		MaxBodyBytes:      cfg.MaxRequestBodyBytes,
-		Audit:             auditRecorder,
-		RecordStreamChunks: cfg.Audit.RecordStreamChunks,
+		MaxBodyBytes:          cfg.MaxRequestBodyBytes,
+		Audit:                 auditRecorder,
+		RecordStreamChunks:    cfg.Audit.RecordStreamChunks,
+		PIIDetector:           piiDetector,
+		PIIDetectionAction:    audit.PIIDetectionAction(cfg.PIIDetection.Action),
+		ContentSafetyDetector: contentSafetyDetector,
+		ContentSafetyAction:   audit.ContentSafetyAction(cfg.ContentSafety.Action),
 		ResponseStore: responsestore.New(responsestore.Config{
 			TTL:             time.Duration(cfg.ResponseStore.TTLSeconds) * time.Second,
 			MaxEntries:      cfg.ResponseStore.MaxEntries,
@@ -129,6 +146,8 @@ func main() {
 		AlertsPath:       cfg.Alerting.Storage.Path,
 		EncryptionKey:    dashboardKey,
 		EnableDecryption: cfg.Audit.Encryption.Enabled,
+		Metrics:          metrics,
+		RateLimiter:      rateLimiter,
 	})
 	if err != nil {
 		logger.Error("failed to configure dashboard", "error", err)
@@ -136,7 +155,9 @@ func main() {
 	}
 	// 配置管理 API：需要存在可写的配置文件（默认 fake 模式没有文件，跳过挂载）
 	if configPath != "" {
-		dashboardAPI.MountConfigAPI(dashboard.NewConfigAPI(configPath, cfg, nil))
+		configAPI := dashboard.NewConfigAPI(configPath, cfg, nil)
+		configAPI.SetRateLimiter(rateLimiter)
+		dashboardAPI.MountConfigAPI(configAPI)
 	}
 	gatewayHandler := apiServer.Handler()
 	dashboardRouter := dashboardAPI.Router()
@@ -182,7 +203,9 @@ func main() {
 		"content_safety_threshold", cfg.ContentSafety.Threshold,
 		"content_safety_categories", cfg.ContentSafety.GetCategoriesString(),
 		"rate_limit_requests_per_minute", cfg.RateLimit.RequestsPerMinute,
-		"client_rate_limit_overrides", len(gatewayClientRateLimits(cfg)),
+		"user_rate_limit_requests_per_minute", cfg.RateLimit.UserRequestsPerMinute,
+		"client_rate_limit_overrides", len(cfg.ClientRateLimitMap()),
+		"client_user_rate_limit_overrides", len(cfg.ClientUserRateLimitMap()),
 		"client_model_overrides", len(gatewayClientModels(cfg)),
 		"provider_health_failure_threshold", cfg.ProviderHealth.FailureThreshold,
 		"provider_health_cooldown_seconds", cfg.ProviderHealth.CooldownSeconds,
@@ -280,24 +303,9 @@ func runAuditInspect(w io.Writer, path string) error {
 	return nil
 }
 
-func buildAuditRecorder(cfg *config.Config) (audit.Recorder, error) {
-	if !cfg.Audit.Enabled {
-		return audit.NoopRecorder{}, nil
-	}
-
-	// Build encryptor if encryption is enabled
-	var encryptor audit.Encryptor
-	if cfg.Audit.Encryption.Enabled {
-		key, err := loadEncryptionKey(cfg.Audit.Encryption.KeyEnv)
-		if err != nil {
-			return nil, fmt.Errorf("load audit encryption key: %w", err)
-		}
-		encryptor, err = audit.NewAES256GCMEncryptor(string(key))
-		if err != nil {
-			return nil, fmt.Errorf("create audit encryptor: %w", err)
-		}
-	}
-
+// buildDetectors builds the PII and content safety detectors used both by
+// request-side gating and audit recording.
+func buildDetectors(cfg *config.Config) (audit.Detector, *audit.KeywordDetector, error) {
 	// Build PII detector if PII detection is enabled
 	var detector audit.Detector
 	if cfg.PIIDetection.Enabled {
@@ -332,13 +340,34 @@ func buildAuditRecorder(cfg *config.Config) (audit.Recorder, error) {
 		if cfg.ContentSafety.CustomKeywords.Enabled && len(cfg.ContentSafety.CustomKeywords.Paths) > 0 {
 			customKeywords, err := loader.LoadCustomKeywords(cfg.ContentSafety.CustomKeywords.Paths)
 			if err != nil {
-				return nil, fmt.Errorf("load custom keywords: %w", err)
+				return nil, nil, fmt.Errorf("load custom keywords: %w", err)
 			}
 			for category, keywords := range customKeywords {
 				if err := contentSafetyDetector.LoadKeywords(category, keywords); err != nil {
-					return nil, fmt.Errorf("load custom keywords for category %s: %w", category, err)
+					return nil, nil, fmt.Errorf("load custom keywords for category %s: %w", category, err)
 				}
 			}
+		}
+	}
+
+	return detector, contentSafetyDetector, nil
+}
+
+func buildAuditRecorder(cfg *config.Config, detector audit.Detector, contentSafetyDetector *audit.KeywordDetector) (audit.Recorder, error) {
+	if !cfg.Audit.Enabled {
+		return audit.NoopRecorder{}, nil
+	}
+
+	// Build encryptor if encryption is enabled
+	var encryptor audit.Encryptor
+	if cfg.Audit.Encryption.Enabled {
+		key, err := loadEncryptionKey(cfg.Audit.Encryption.KeyEnv)
+		if err != nil {
+			return nil, fmt.Errorf("load audit encryption key: %w", err)
+		}
+		encryptor, err = audit.NewAES256GCMEncryptor(string(key))
+		if err != nil {
+			return nil, fmt.Errorf("create audit encryptor: %w", err)
 		}
 	}
 
@@ -623,17 +652,6 @@ func gatewayCredentials(cfg *config.Config) []middleware.AuthCredential {
 		})
 	}
 	return credentials
-}
-
-func gatewayClientRateLimits(cfg *config.Config) map[string]int {
-	clients := cfg.GatewayAPIClients()
-	limits := make(map[string]int)
-	for _, client := range clients {
-		if client.RateLimit.RequestsPerMinute != nil {
-			limits[client.Name] = *client.RateLimit.RequestsPerMinute
-		}
-	}
-	return limits
 }
 
 func gatewayClientModels(cfg *config.Config) map[string][]string {

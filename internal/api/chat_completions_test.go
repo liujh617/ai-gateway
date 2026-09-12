@@ -536,7 +536,7 @@ func TestChatCompletionsRateLimit(t *testing.T) {
 
 	assertError(t, second, http.StatusTooManyRequests, "rate_limit_error")
 	assertRetryAfterBetween(t, second, 1, 60)
-	assertMetricsContains(t, handler, `open_ai_gateway_rate_limit_rejections_total{path="/v1/chat/completions",client="default"} 1`)
+	assertMetricsContains(t, handler, `open_ai_gateway_rate_limit_rejections_total{path="/v1/chat/completions",client="default",level="client"} 1`)
 }
 
 func TestHealthzBypassesRateLimit(t *testing.T) {

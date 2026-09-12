@@ -37,7 +37,8 @@
     "max_file_bytes": 0
   },
   "rate_limit": {
-    "requests_per_minute": 120
+    "requests_per_minute": 120,
+    "user_requests_per_minute": 30
   },
   "provider_health": {
     "failure_threshold": 2,

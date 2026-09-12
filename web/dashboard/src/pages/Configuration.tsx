@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Tabs, Card, Form, Input, Switch, Select, Button, Space, message, Table, Tag, Modal } from 'antd'
+import { Tabs, Card, Form, Input, InputNumber, Switch, Select, Button, Space, message, Table, Tag, Modal } from 'antd'
 import { PlusOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons'
 import axios from 'axios'
 
@@ -25,6 +25,11 @@ const Configuration: React.FC = () => {
               key: 'detection',
               label: '检测配置',
               children: <DetectionConfig />,
+            },
+            {
+              key: 'rateLimit',
+              label: '限流配置',
+              children: <RateLimitConfig />,
             },
           ]}
         />
@@ -184,21 +189,17 @@ const ProviderConfig: React.FC = () => {
 // Audit Configuration Tab
 const AuditConfig: React.FC = () => {
   const [form] = Form.useForm()
-  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     fetchConfig()
   }, [])
 
   const fetchConfig = async () => {
-    setLoading(true)
     try {
       const response = await axios.get('/api/v1/config/audit')
       form.setFieldsValue(response.data)
     } catch (error) {
       message.error('加载审计配置失败')
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -230,7 +231,7 @@ const AuditConfig: React.FC = () => {
 
   return (
     <div>
-      <Form form={form} layout="vertical" loading={loading}>
+      <Form form={form} layout="vertical">
         <Form.Item name="enabled" label="启用审计" valuePropName="checked">
           <Switch />
         </Form.Item>
@@ -266,11 +267,12 @@ const AuditConfig: React.FC = () => {
   )
 }
 
-// Detection Configuration Tab
-const DetectionConfig: React.FC = () => {
-  const [piiForm] = Form.useForm()
-  const [csForm] = Form.useForm()
+// Rate Limit Configuration Tab
+const RateLimitConfig: React.FC = () => {
+  const [form] = Form.useForm()
   const [loading, setLoading] = useState(false)
+  const [hotApply, setHotApply] = useState(false)
+  const [clients, setClients] = useState<any[]>([])
 
   useEffect(() => {
     fetchConfig()
@@ -278,6 +280,76 @@ const DetectionConfig: React.FC = () => {
 
   const fetchConfig = async () => {
     setLoading(true)
+    try {
+      const response = await axios.get('/api/v1/config/rate-limit')
+      form.setFieldsValue({ requests_per_minute: response.data.requests_per_minute })
+      setHotApply(response.data.hot_apply)
+      setClients(response.data.clients || [])
+    } catch (error) {
+      message.error('加载限流配置失败')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSave = async () => {
+    try {
+      const values = await form.validateFields()
+      await axios.put('/api/v1/config/rate-limit', { requests_per_minute: values.requests_per_minute })
+      message.success(hotApply ? '保存成功，已立即生效' : '保存成功')
+      fetchConfig()
+    } catch (error) {
+      message.error('保存失败')
+    }
+  }
+
+  const clientColumns = [
+    { title: '客户端', dataIndex: 'name', key: 'name' },
+    {
+      title: '限流 (每分钟)',
+      dataIndex: 'requests_per_minute',
+      key: 'requests_per_minute',
+      render: (value?: number) => (value == null ? '继承全局' : value === 0 ? '禁用' : value),
+    },
+  ]
+
+  return (
+    <div>
+      <Form form={form} layout="vertical">
+        <Form.Item
+          name="requests_per_minute"
+          label="全局请求限流 (每分钟)"
+          extra={`0 表示禁用限流；修改后${hotApply ? '立即生效' : '需重启生效'}`}
+        >
+          <InputNumber min={0} style={{ width: 240 }} />
+        </Form.Item>
+        <Button type="primary" onClick={handleSave}>保存配置</Button>
+      </Form>
+
+      <Card title="客户端限流 (只读)" style={{ marginTop: 16 }}>
+        <Table
+          columns={clientColumns}
+          dataSource={clients}
+          rowKey="name"
+          loading={loading}
+          pagination={false}
+          size="small"
+        />
+      </Card>
+    </div>
+  )
+}
+
+// Detection Configuration Tab
+const DetectionConfig: React.FC = () => {
+  const [piiForm] = Form.useForm()
+  const [csForm] = Form.useForm()
+
+  useEffect(() => {
+    fetchConfig()
+  }, [])
+
+  const fetchConfig = async () => {
     try {
       const [piiRes, csRes] = await Promise.all([
         axios.get('/api/v1/config/pii'),
@@ -287,8 +359,6 @@ const DetectionConfig: React.FC = () => {
       csForm.setFieldsValue(csRes.data)
     } catch (error) {
       message.error('加载检测配置失败')
-    } finally {
-      setLoading(false)
     }
   }
 
@@ -315,7 +385,7 @@ const DetectionConfig: React.FC = () => {
   return (
     <div>
       <Card title="PII检测配置" style={{ marginBottom: 16 }}>
-        <Form form={piiForm} layout="vertical" loading={loading}>
+        <Form form={piiForm} layout="vertical">
           <Form.Item name="enabled" label="启用PII检测" valuePropName="checked">
             <Switch />
           </Form.Item>
@@ -340,7 +410,7 @@ const DetectionConfig: React.FC = () => {
       </Card>
 
       <Card title="内容安全检测配置">
-        <Form form={csForm} layout="vertical" loading={loading}>
+        <Form form={csForm} layout="vertical">
           <Form.Item name="enabled" label="启用内容安全检测" valuePropName="checked">
             <Switch />
           </Form.Item>

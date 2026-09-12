@@ -1,7 +1,9 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -22,26 +24,30 @@ import (
 )
 
 type Server struct {
-	router               *router.ModelRouter
-	logger               *slog.Logger
-	credentials          []middleware.AuthCredential
-	requestTimeout       time.Duration
-	streamTimeout        time.Duration
-	rateLimiter          *middleware.RateLimiter
-	metrics              *middleware.Metrics
-	providerHealth       *providerHealth
-	clientModels         map[string]map[string]bool
-	maxBodyBytes         int64
-	audit                audit.Recorder
-	recordStreamChunks   bool
-	realtimeConfig       *wsproxy.Config
-	realtimeTokens       *realtoken.Store
-	realtimeClientQuotas *wsproxy.ClientQuota
-	responseStore        *responsestore.Store
-	dialects             *providerdialect.Registry
-	reasoningEnvelope    *reasoningenvelope.Codec
-	reasoningAudience    string
-	conversationLimits   conversation.Limits
+	router                *router.ModelRouter
+	logger                *slog.Logger
+	credentials           []middleware.AuthCredential
+	requestTimeout        time.Duration
+	streamTimeout         time.Duration
+	rateLimiter           *middleware.RateLimiter
+	metrics               *middleware.Metrics
+	providerHealth        *providerHealth
+	clientModels          map[string]map[string]bool
+	maxBodyBytes          int64
+	audit                 audit.Recorder
+	recordStreamChunks    bool
+	piiDetector           audit.Detector
+	piiAction             audit.PIIDetectionAction
+	contentSafetyDetector audit.ContentSafetyDetector
+	contentSafetyAction   audit.ContentSafetyAction
+	realtimeConfig        *wsproxy.Config
+	realtimeTokens        *realtoken.Store
+	realtimeClientQuotas  *wsproxy.ClientQuota
+	responseStore         *responsestore.Store
+	dialects              *providerdialect.Registry
+	reasoningEnvelope     *reasoningenvelope.Codec
+	reasoningAudience     string
+	conversationLimits    conversation.Limits
 }
 
 type Options struct {
@@ -55,6 +61,10 @@ type Options struct {
 	MaxBodyBytes          int64
 	Audit                 audit.Recorder
 	RecordStreamChunks    bool
+	PIIDetector           audit.Detector
+	PIIDetectionAction    audit.PIIDetectionAction
+	ContentSafetyDetector audit.ContentSafetyDetector
+	ContentSafetyAction   audit.ContentSafetyAction
 	ResponseStore         *responsestore.Store
 	RealtimeConfig        *wsproxy.Config
 	Dialects              *providerdialect.Registry
@@ -110,25 +120,29 @@ func NewServer(modelRouter *router.ModelRouter, apiKey string, logger *slog.Logg
 		opts.Metrics.ObserveProviderHealth(providerName, true)
 	}
 	return &Server{
-		router:             modelRouter,
-		credentials:        credentials,
-		logger:             logger,
-		requestTimeout:     opts.RequestTimeout,
-		streamTimeout:      opts.StreamTimeout,
-		rateLimiter:        opts.RateLimiter,
-		metrics:            opts.Metrics,
-		providerHealth:     providerHealth,
-		clientModels:       copyClientModels(opts.ClientModels),
-		maxBodyBytes:       opts.MaxBodyBytes,
-		audit:              opts.Audit,
-		recordStreamChunks: opts.RecordStreamChunks,
-		realtimeConfig:     opts.RealtimeConfig,
-		realtimeTokens:     realtoken.NewStore(),
-		responseStore:      opts.ResponseStore,
-		dialects:           opts.Dialects,
-		reasoningEnvelope:  opts.ReasoningEnvelope,
-		reasoningAudience:  opts.ReasoningAudience,
-		conversationLimits: opts.ConversationLimits,
+		router:                modelRouter,
+		credentials:           credentials,
+		logger:                logger,
+		requestTimeout:        opts.RequestTimeout,
+		streamTimeout:         opts.StreamTimeout,
+		rateLimiter:           opts.RateLimiter,
+		metrics:               opts.Metrics,
+		providerHealth:        providerHealth,
+		clientModels:          copyClientModels(opts.ClientModels),
+		maxBodyBytes:          opts.MaxBodyBytes,
+		audit:                 opts.Audit,
+		recordStreamChunks:    opts.RecordStreamChunks,
+		piiDetector:           opts.PIIDetector,
+		piiAction:             opts.PIIDetectionAction,
+		contentSafetyDetector: opts.ContentSafetyDetector,
+		contentSafetyAction:   opts.ContentSafetyAction,
+		realtimeConfig:        opts.RealtimeConfig,
+		realtimeTokens:        realtoken.NewStore(),
+		responseStore:         opts.ResponseStore,
+		dialects:              opts.Dialects,
+		reasoningEnvelope:     opts.ReasoningEnvelope,
+		reasoningAudience:     opts.ReasoningAudience,
+		conversationLimits:    opts.ConversationLimits,
 	}
 }
 
@@ -149,6 +163,7 @@ func (s *Server) Handler() http.Handler {
 	if s.rateLimiter != nil {
 		handler = s.rateLimiter.Middleware(s)(handler)
 	}
+	handler = middleware.UserContext(s)(handler)
 	handler = middleware.Auth(s.credentials, s)(handler)
 	if s.metrics != nil {
 		handler = s.metrics.Middleware(handler)
@@ -207,6 +222,35 @@ func (s *Server) writeError(w http.ResponseWriter, r *http.Request, err *compat.
 	s.WriteError(w, err)
 }
 
+// checkUserRateLimit 在请求体仅携带 user 字段时执行 end-user 级限流检查。
+// X-User-Id 已在 middleware 层完成检查，存在时直接放行。
+// 返回 false 表示请求已被拒绝。
+func (s *Server) checkUserRateLimit(w http.ResponseWriter, r *http.Request, rawUser string) bool {
+	if s.rateLimiter == nil || middleware.UserFromContext(r.Context()) != "" {
+		return true
+	}
+	user := middleware.NormalizeEndUser(rawUser)
+	if user == "" {
+		return true
+	}
+	middleware.SetLogUser(r.Context(), user)
+	client := middleware.ClientFromContext(r.Context())
+	allowed, retryAfter := s.rateLimiter.CheckUser(client, user)
+	if allowed {
+		return true
+	}
+	middleware.SetLogError(r.Context(), "rate_limit_error", nil)
+	if s.metrics != nil {
+		if client == "" {
+			client = "unconfigured"
+		}
+		s.metrics.ObserveRateLimitRejection(r.URL.Path, client, middleware.RateLimitLevelUser)
+	}
+	w.Header().Set("Retry-After", middleware.RetryAfterSeconds(retryAfter))
+	s.WriteError(w, compat.RateLimit("user rate limit exceeded"))
+	return false
+}
+
 func (s *Server) writeAuditedError(w http.ResponseWriter, r *http.Request, path string, externalModel string, err *compat.Error) {
 	s.writeError(w, r, err)
 	event := s.auditBaseEvent(r, audit.EventError, path, externalModel)
@@ -236,6 +280,25 @@ func rawBody(value any) json.RawMessage {
 		return nil
 	}
 	return payload
+}
+
+// gateRejections runs request-side PII and content safety detection.
+// Returns a rejection message when the request must be blocked, or "" to allow.
+func (s *Server) gateRejections(ctx context.Context, body []byte) string {
+	if len(body) == 0 {
+		return ""
+	}
+	if s.piiDetector != nil && s.piiAction == audit.PIIActionReject {
+		if result, err := s.piiDetector.Detect(ctx, string(body)); err == nil && result.HasPII {
+			return fmt.Sprintf("PII detected in request: %d instances found", result.TotalCount)
+		}
+	}
+	if s.contentSafetyDetector != nil && s.contentSafetyAction == audit.ContentSafetyActionReject {
+		if result, err := s.contentSafetyDetector.Detect(ctx, string(body)); err == nil && result.HasViolation {
+			return fmt.Sprintf("content safety violation detected in request (%d matches)", result.TotalCount)
+		}
+	}
+	return ""
 }
 
 func (s *Server) handleModels(w http.ResponseWriter, r *http.Request) {

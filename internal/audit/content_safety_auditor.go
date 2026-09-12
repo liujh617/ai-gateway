@@ -151,12 +151,7 @@ func (r *ContentSafetyAuditorRecorder) Record(ctx context.Context, event Event) 
 
 			// 记录内容安全检测日志
 			r.auditor.logContentSafetyViolation(&eventCopy, result)
-
-			// 根据action处理
-			if r.auditor.action == ContentSafetyActionReject {
-				// 不记录包含违规内容的事件
-				return
-			}
+			// 请求侧阻断由 API 门禁负责；这里始终记录事件，保留审计轨迹
 		}
 	}
 

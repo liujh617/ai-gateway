@@ -13,6 +13,7 @@ type logFieldsKey struct{}
 
 type LogFields struct {
 	Client           string
+	User             string
 	ExternalModel    string
 	Provider         string
 	UpstreamModel    string
@@ -48,6 +49,9 @@ func Logging(logger *slog.Logger) func(http.Handler) http.Handler {
 			if fields.Client != "" {
 				attrs = append(attrs, "client", fields.Client)
 			}
+			if fields.User != "" {
+				attrs = append(attrs, "user", fields.User)
+			}
 			if fields.Provider != "" {
 				attrs = append(attrs, "provider", fields.Provider)
 			}
@@ -77,6 +81,15 @@ func SetLogClient(ctx context.Context, client string) {
 		return
 	}
 	fields.Client = client
+}
+
+// SetLogUser 记录 end-user 身份（X-User-Id 或 body user 字段规范化后）。
+func SetLogUser(ctx context.Context, user string) {
+	fields := logFieldsFromContext(ctx)
+	if fields == nil {
+		return
+	}
+	fields.User = user
 }
 
 func SetLogRoute(ctx context.Context, externalModel, providerName, upstreamModel string) {

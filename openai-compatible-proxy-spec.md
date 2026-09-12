@@ -107,6 +107,7 @@ X-Content-Type-Options: nosniff
 | --- | --- | --- |
 | 请求 JSON 无效 | `400` | `invalid_request_error` |
 | 缺少必填字段 | `400` | `invalid_request_error` |
+| `X-User-Id` 格式非法 | `400` | `invalid_request_error` |
 | Content-Type 不支持 | `415` | `invalid_request_error` |
 | 鉴权失败 | `401` | `authentication_error` |
 | 方法不支持 | `405` | `invalid_request_error` |
@@ -295,6 +296,7 @@ Rate limit rejection 指标标签：
 
 - `path`
 - `client`
+- `level`: `client` 或 `user`
 
 Provider circuit open 指标在 provider 因进程内 circuit breaker 处于 unhealthy 而被跳过时递增。
 
@@ -757,12 +759,13 @@ Responses 状态存储配置：
 
 ## 限流
 
-当前支持简单 in-memory rate limiter：
+当前支持简单 in-memory rate limiter，分为 client 级和 end-user 级两层固定窗口（1 分钟）：
 
 ```json
 {
   "rate_limit": {
-    "requests_per_minute": 120
+    "requests_per_minute": 120,
+    "user_requests_per_minute": 30
   },
   "api_clients": [
     {
@@ -770,13 +773,23 @@ Responses 状态存储配置：
       "api_key": "alpha-gateway-key",
       "rate_limit": {
         "requests_per_minute": 60
+      },
+      "user_rate_limit": {
+        "requests_per_minute": 20
       }
     }
   ]
 }
 ```
 
-`rate_limit.requests_per_minute` 是全局默认值。`api_clients[].rate_limit.requests_per_minute` 可覆盖单个 gateway client；未配置时继承全局默认值，显式配置为 `0` 表示该 client 关闭限流。
+`rate_limit.requests_per_minute` 是全局 client 级默认值。`api_clients[].rate_limit.requests_per_minute` 可覆盖单个 gateway client；未配置时继承全局默认值，显式配置为 `0` 表示该 client 关闭限流。
+
+`rate_limit.user_requests_per_minute` 是全局 end-user 级默认值（`0` 表示默认不启用 end-user 级限流）。`api_clients[].user_rate_limit.requests_per_minute` 可覆盖单个 client 下每个 end-user 的配额；未配置时继承全局默认值，显式配置为 `0` 表示该 client 关闭 end-user 级限流。
+
+end-user 身份按以下优先级解析：
+
+1. 请求头 `X-User-Id`：由持有 client key 的下游服务设置。网关只做格式校验，不校验 end-user 身份真实性。合法格式为 `^[A-Za-z0-9._:@-]{1,128}$`；非法格式返回 `400 invalid_request_error`。
+2. 请求体 `user` 字段（OpenAI 协议中的自由字符串）：仅当 `X-User-Id` 缺失时生效。值会被规范化：去除首尾空白、非法字符替换为 `_`、截断到 128 个字符。规范化后为空则跳过 end-user 级限流。
 
 ```json
 {
@@ -786,6 +799,9 @@ Responses 状态存储配置：
       "api_key": "batch-gateway-key",
       "rate_limit": {
         "requests_per_minute": 0
+      },
+      "user_rate_limit": {
+        "requests_per_minute": 0
       }
     }
   ]
@@ -794,11 +810,13 @@ Responses 状态存储配置：
 
 约束：
 
-- `0` 表示关闭限流。
-- 限流 key 优先使用鉴权后的 gateway client name。
+- `0` 表示关闭对应层级的限流。
+- client 级限流 key 优先使用鉴权后的 gateway client name；end-user 级限流 key 为 `user:<client>/<user>`。
+- 已配置 end-user 级限流的端点：`/v1/chat/completions`、`/v1/completions`、`/v1/embeddings`、`/v1/images/generations`、`/v1/responses`。`/v1/moderations` 协议没有 `user` 字段，只支持 `X-User-Id`。
 - 旧配置未设置 client name 时，单个 `api_key` 的 client name 为 `default`，`api_keys` 的 client name 为 `key_1`、`key_2` 等。
-- 公开路由 `/healthz`、`/readyz`、`/version` 和 `/metrics` 不参与限流。
-- 超限返回 `429 rate_limit_error`，响应包含 `Retry-After`，取值为当前固定窗口剩余秒数且至少为 `1`，并递增 `open_ai_gateway_rate_limit_rejections_total`。
+- 公开路由 `/healthz`、`/readyz`、`/version` 和 `/metrics` 不参与限流，也不解析 `X-User-Id`。
+- 超限返回 `429 rate_limit_error`，响应包含 `Retry-After`，取值为当前固定窗口剩余秒数且至少为 `1`，并递增 `open_ai_gateway_rate_limit_rejections_total`（`level` 标签为 `client` 或 `user`）。
+- access log 在 client 之后输出非空 `user` 字段（`X-User-Id` 原值或规范化后的 body `user`）。
 
 ## 观测日志
 

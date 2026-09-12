@@ -131,12 +131,7 @@ func (r *PIIAuditorRecorder) Record(ctx context.Context, event Event) {
 
 			// 记录PII检测日志
 			r.auditor.logPIIDetection(&eventCopy, result)
-
-			// 根据action处理
-			if r.auditor.action == PIIActionReject {
-				// 不记录包含PII的事件
-				return
-			}
+			// 请求侧阻断由 API 门禁负责；这里始终记录事件，保留审计轨迹
 		}
 	}
 

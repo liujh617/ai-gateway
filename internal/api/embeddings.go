@@ -24,6 +24,9 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.SetLogStream(r.Context(), false)
+	if !s.checkUserRateLimit(w, r, req.User) {
+		return
+	}
 	if err := req.Validate(); err != nil {
 		s.writeAuditedError(w, r, routes.EmbeddingsPath, req.Model, err)
 		return

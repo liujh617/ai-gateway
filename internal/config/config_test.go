@@ -1279,3 +1279,120 @@ func quoteJSON(t *testing.T, value string) string {
 	}
 	return string(payload)
 }
+
+func TestClientRateLimitMap(t *testing.T) {
+	override := 42
+	cfg := &config.Config{
+		APIClients: []config.GatewayClientConfig{
+			{Name: "alpha", APIKey: "k1", RateLimit: config.ClientRateLimitConfig{RequestsPerMinute: &override}},
+			{Name: "beta", APIKey: "k2"},
+		},
+	}
+	limits := cfg.ClientRateLimitMap()
+	if len(limits) != 1 || limits["alpha"] != 42 {
+		t.Fatalf("limits = %v, want map[alpha:42]", limits)
+	}
+
+	fallback := &config.Config{APIKeys: []string{"k1", "k2"}}
+	if got := fallback.ClientRateLimitMap(); len(got) != 0 {
+		t.Fatalf("APIKeys fallback limits = %v, want empty", got)
+	}
+}
+
+func TestClientUserRateLimitMap(t *testing.T) {
+	perUser := 5
+	disabled := 0
+	cfg := &config.Config{
+		APIClients: []config.GatewayClientConfig{
+			{Name: "alpha", APIKey: "k1", UserRateLimit: config.ClientRateLimitConfig{RequestsPerMinute: &perUser}},
+			{Name: "beta", APIKey: "k2", UserRateLimit: config.ClientRateLimitConfig{RequestsPerMinute: &disabled}},
+			// gamma 不配置 user_rate_limit：继承全局默认，不出现在 map 中。
+			{Name: "gamma", APIKey: "k3"},
+		},
+	}
+	limits := cfg.ClientUserRateLimitMap()
+	if len(limits) != 2 {
+		t.Fatalf("limits = %v, want entries for alpha and beta only", limits)
+	}
+	if limits["alpha"] != 5 {
+		t.Fatalf("limits[alpha] = %d, want 5", limits["alpha"])
+	}
+	if limits["beta"] != 0 {
+		t.Fatalf("limits[beta] = %d, want explicit 0", limits["beta"])
+	}
+	if _, ok := limits["gamma"]; ok {
+		t.Fatalf("gamma must inherit the global default, got %v", limits)
+	}
+
+	fallback := &config.Config{APIKeys: []string{"k1"}}
+	if got := fallback.ClientUserRateLimitMap(); len(got) != 0 {
+		t.Fatalf("APIKeys fallback limits = %v, want empty", got)
+	}
+}
+
+func TestLoadConfigUserRateLimitDefaultsAndOverrides(t *testing.T) {
+	path := writeConfig(t, `{
+		"addr": "127.0.0.1:8080",
+		"api_key": "gateway-key",
+		"providers": {
+			"fake": {"type": "fake"}
+		},
+		"models": {
+			"test-model": {"provider": "fake"}
+		},
+		"api_clients": [
+			{
+				"name": "alpha",
+				"api_key": "client-key",
+				"user_rate_limit": {"requests_per_minute": 30}
+			}
+		]
+	}`)
+
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.RateLimit.UserRequestsPerMinute != 0 {
+		t.Fatalf("default user_requests_per_minute = %d, want 0 (disabled)", cfg.RateLimit.UserRequestsPerMinute)
+	}
+	if len(cfg.APIClients) != 1 || cfg.APIClients[0].UserRateLimit.RequestsPerMinute == nil || *cfg.APIClients[0].UserRateLimit.RequestsPerMinute != 30 {
+		t.Fatalf("alpha user rate limit = %#v", cfg.APIClients[0].UserRateLimit.RequestsPerMinute)
+	}
+
+	report := cfg.CheckReport()
+	if report.RateLimitUserRequestsPerMinute != 0 {
+		t.Fatalf("report user rate limit = %d, want 0", report.RateLimitUserRequestsPerMinute)
+	}
+	if report.GatewayClients[0].UserRateLimitRequestsPerMinute == nil || *report.GatewayClients[0].UserRateLimitRequestsPerMinute != 30 {
+		t.Fatalf("alpha user rate limit summary = %#v", report.GatewayClients[0].UserRateLimitRequestsPerMinute)
+	}
+}
+
+func TestLoadConfigRejectsNegativeUserRateLimit(t *testing.T) {
+	path := writeConfig(t, `{
+		"addr": "127.0.0.1:8080",
+		"api_key": "gateway-key",
+		"providers": {
+			"fake": {"type": "fake"}
+		},
+		"models": {
+			"test-model": {"provider": "fake"}
+		},
+		"api_clients": [
+			{
+				"name": "alpha",
+				"api_key": "client-key",
+				"user_rate_limit": {"requests_per_minute": -1}
+			}
+		]
+	}`)
+
+	_, err := config.Load(path)
+	if err == nil {
+		t.Fatal("expected validation error")
+	}
+	if !strings.Contains(err.Error(), "user_rate_limit") {
+		t.Fatalf("error = %v", err)
+	}
+}

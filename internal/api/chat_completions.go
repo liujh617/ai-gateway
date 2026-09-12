@@ -27,6 +27,9 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.SetLogStream(r.Context(), req.Stream)
+	if !s.checkUserRateLimit(w, r, req.User) {
+		return
+	}
 	if err := req.Validate(); err != nil {
 		s.writeAuditedError(w, r, routes.ChatCompletionsPath, req.Model, err)
 		return
@@ -48,6 +51,12 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ChatCompletionsPath, externalModel)
 	requestEvent.Body = rawBody(req)
 	s.audit.Record(r.Context(), requestEvent)
+
+	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+		middleware.SetLogRoute(r.Context(), externalModel, "", "")
+		s.writeAuditedError(w, r, routes.ChatCompletionsPath, externalModel, compat.InvalidRequest(msg, ""))
+		return
+	}
 
 	if req.Stream {
 		s.streamChatCompletion(w, r, route, externalModel, req)

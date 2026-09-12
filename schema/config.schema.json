@@ -68,7 +68,7 @@
       "$ref": "#/$defs/audit"
     },
     "rate_limit": {
-      "$ref": "#/$defs/rate_limit"
+      "$ref": "#/$defs/global_rate_limit"
     },
     "provider_health": {
       "$ref": "#/$defs/provider_health"
@@ -123,6 +123,10 @@
         "rate_limit": {
           "description": "Per-client rate limit override. requests_per_minute=0 disables limiting for this client.",
           "$ref": "#/$defs/rate_limit"
+        },
+        "user_rate_limit": {
+          "description": "Per-end-user rate limit override for this client. requests_per_minute=0 disables end-user level limiting for this client; omitted means inherit the global user_requests_per_minute.",
+          "$ref": "#/$defs/user_rate_limit"
         }
       },
       "required": ["name", "api_key"]
@@ -185,12 +189,41 @@
     },
     "rate_limit": {
       "type": "object",
-      "description": "Simple in-memory fixed-window request rate limit.",
+      "description": "Per-client fixed-window request rate limit override.",
       "additionalProperties": false,
       "properties": {
         "requests_per_minute": {
           "type": "integer",
           "description": "Allowed requests per minute. 0 disables rate limiting.",
+          "minimum": 0
+        }
+      }
+    },
+    "user_rate_limit": {
+      "type": "object",
+      "description": "Per-end-user fixed-window request rate limit override for one client.",
+      "additionalProperties": false,
+      "properties": {
+        "requests_per_minute": {
+          "type": "integer",
+          "description": "Allowed requests per minute per end-user. 0 disables end-user level limiting for this client.",
+          "minimum": 0
+        }
+      }
+    },
+    "global_rate_limit": {
+      "type": "object",
+      "description": "Simple in-memory fixed-window request rate limit. Applies to clients and, when user_requests_per_minute > 0, to end-users.",
+      "additionalProperties": false,
+      "properties": {
+        "requests_per_minute": {
+          "type": "integer",
+          "description": "Allowed requests per minute per client. 0 disables rate limiting.",
+          "minimum": 0
+        },
+        "user_requests_per_minute": {
+          "type": "integer",
+          "description": "Default allowed requests per minute per end-user across all clients. 0 disables end-user level limiting.",
           "minimum": 0
         }
       }

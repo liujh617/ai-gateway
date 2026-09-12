@@ -34,6 +34,9 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 	}
 	middleware.SetLogStream(r.Context(), req.Stream)
 	middleware.SetLogPreviousResponse(r.Context(), req.PreviousResponseID != "")
+	if !s.checkUserRateLimit(w, r, responseRequestUser(req)) {
+		return
+	}
 	if !s.modelAllowedForRequest(r, req.Model) {
 		middleware.SetLogRoute(r.Context(), req.Model, "", "")
 		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.ModelNotFound(req.Model))
@@ -48,6 +51,20 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.handleNonStreamingResponse(w, r, req)
+}
+
+// responseRequestUser 从 Responses 请求的透传字段中提取 user。
+// Responses 请求结构没有显式 user 字段，OpenAI 协议中的 user 存放在 Extra。
+func responseRequestUser(req compat.ResponseRequest) string {
+	raw, ok := req.Extra["user"]
+	if !ok || len(raw) == 0 {
+		return ""
+	}
+	var user string
+	if err := json.Unmarshal(raw, &user); err != nil {
+		return ""
+	}
+	return user
 }
 
 func validateResponseRawItemLimit(req compat.ResponseRequest, maxItems int) *compat.Error {

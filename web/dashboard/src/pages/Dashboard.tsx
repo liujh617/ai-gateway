@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Card, Row, Col, Statistic, Table, Tag, Space } from 'antd'
+import { Card, Row, Col, Statistic } from 'antd'
 import {
   ApiOutlined,
   CheckCircleOutlined,
   CloseCircleOutlined,
   ClockCircleOutlined,
 } from '@ant-design/icons'
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts'
 import axios from 'axios'
 
 interface Stats {
@@ -23,7 +23,6 @@ interface Stats {
 
 const Dashboard: React.FC = () => {
   const [stats, setStats] = useState<Stats | null>(null)
-  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     fetchStats()
@@ -37,8 +36,6 @@ const Dashboard: React.FC = () => {
       setStats(response.data)
     } catch (error) {
       console.error('Failed to fetch stats:', error)
-    } finally {
-      setLoading(false)
     }
   }
 

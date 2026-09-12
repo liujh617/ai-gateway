@@ -79,6 +79,7 @@ Upstream Model Service
 - 可配置日志格式和级别。
 - HTTP metrics。
 - 按 gateway client 做简单 in-memory 限流，并支持 per-client 覆盖。
+- 解析并校验 end-user 身份（`X-User-Id`），并按 `user:<client>/<user>` 桶做 per-end-user 限流。
 - 设置基础安全响应头。
 - 超时和 context 管理。
 - SIGINT/SIGTERM graceful shutdown。
@@ -93,6 +94,7 @@ Upstream Model Service
 - `latency_ms`
 - `external_model`
 - `client`
+- `user`
 - `provider`
 - `upstream_model`
 - `stream`
@@ -204,7 +206,7 @@ Provider Adapter 不应直接依赖 HTTP handler。
 - 加载监听地址。
 - 加载一个或多个网关 API key，支持非敏感 gateway client name。
 - 加载可选的 gateway client 模型白名单。
-- 加载全局限流和可选的 gateway client 限流覆盖。
+- 加载全局限流、可选的 gateway client 限流覆盖，以及可选的 per-end-user 限流覆盖。
 - 加载 provider 配置。
 - 加载模型映射。
 - 加载模型和 fallback 的可选 token pricing。

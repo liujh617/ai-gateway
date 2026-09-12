@@ -121,7 +121,7 @@ wsl.exe -d Ubuntu-24.04 --cd /mnt/e/code/open-ai-gateway -- bash -lc "OPENAI_API
 
 - `api_key`: 网关客户端 Bearer token，保留用于单 key 和早期配置；不能为空或包含首尾空白。
 - `api_keys`: 网关客户端 Bearer token 列表；非空时任一 token 都可通过鉴权。通过 `GATEWAY_API_KEYS` 覆盖时使用逗号分隔，空片段会被视为配置错误。
-- `api_clients`: 带非敏感 `name` 的网关客户端 Bearer token 列表；`name` 会进入日志和 metrics 的 `client` 标签，`api_key` 不会输出；可用 `models` 限制该 client 可见模型，可用 `rate_limit.requests_per_minute` 覆盖该 client 的限流。
+- `api_clients`: 带非敏感 `name` 的网关客户端 Bearer token 列表；`name` 会进入日志和 metrics 的 `client` 标签，`api_key` 不会输出；可用 `models` 限制该 client 可见模型，可用 `rate_limit.requests_per_minute` 覆盖该 client 的限流，可用 `user_rate_limit.requests_per_minute` 配置该 client 下每个 end-user 的配额。
 - `providers.<name>.type`: 当前支持 `fake`、`openai-compatible` 和 `azure-openai`。
 - `providers.<name>.base_url`: OpenAI-compatible base URL，例如 `https://api.openai.com/v1`。
 - `providers.<name>.api_key_env`: 上游 API key 所在环境变量名。
@@ -146,6 +146,7 @@ wsl.exe -d Ubuntu-24.04 --cd /mnt/e/code/open-ai-gateway -- bash -lc "OPENAI_API
 - `audit.path`: JSONL 审计文件路径，默认 `audit/agent-trace.jsonl`。
 - `audit.max_file_bytes`: 单个审计文件大小上限，默认 `0` 表示不轮转；超过后当前文件会轮转为 `<path>.1`。
 - `rate_limit.requests_per_minute`: 按 gateway client 的简单内存限流，`0` 表示关闭；`api_clients[].rate_limit.requests_per_minute` 可覆盖单个 client，显式 `0` 表示该 client 关闭限流。超限返回 `429 rate_limit_error`，并包含按当前窗口剩余秒数设置的 `Retry-After`。
+- `rate_limit.user_requests_per_minute`: 在同一 client 下按 end-user 的额外内存限流，`0` 表示默认关闭；`api_clients[].user_rate_limit.requests_per_minute` 可覆盖单个 client 的每用户配额，显式 `0` 表示该 client 关闭 user 级限流。end-user 身份优先取 `X-User-Id` 请求头（格式非法返回 `400`），缺失时回落到请求体 `user` 字段（规范化后使用）。
 - `provider_health.failure_threshold`: provider 连续可 fallback 错误达到该次数后短暂熔断，默认 `2`。
 - `provider_health.cooldown_seconds`: provider 熔断后的冷却时间，默认 `30`。
 - `response_store`: `/v1/responses` 会话状态和完整 Response JSON 的进程内存储；默认 TTL 3600 秒、1000 条、单条 4 MiB、总计 64 MiB，任一限制为 `0` 时整体禁用。

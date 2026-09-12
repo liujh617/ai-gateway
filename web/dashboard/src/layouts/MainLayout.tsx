@@ -4,8 +4,8 @@ import {
   DashboardOutlined,
   AuditOutlined,
   SafetyCertificateOutlined,
-  AlertOutlined,
   BellOutlined,
+  FundOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
@@ -42,6 +42,11 @@ const MainLayout: React.FC = () => {
       key: '/alerts',
       icon: <BellOutlined />,
       label: '告警',
+    },
+    {
+      key: '/usage',
+      icon: <FundOutlined />,
+      label: '流量管控',
     },
     {
       key: '/configuration',

@@ -12,13 +12,15 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"open-ai-gateway/internal/config"
+	gwmiddleware "open-ai-gateway/internal/middleware"
 )
 
 // ConfigAPI handles configuration management endpoints
 type ConfigAPI struct {
-	configPath string
-	config     *config.Config
-	reloadFunc func() error
+	configPath  string
+	config      *config.Config
+	reloadFunc  func() error
+	rateLimiter *gwmiddleware.RateLimiter
 }
 
 // NewConfigAPI creates a new ConfigAPI instance
@@ -28,6 +30,12 @@ func NewConfigAPI(configPath string, cfg *config.Config, reloadFunc func() error
 		config:     cfg,
 		reloadFunc: reloadFunc,
 	}
+}
+
+// SetRateLimiter wires the live rate limiter so that rate limit config
+// changes can be hot-applied without a gateway restart.
+func (api *ConfigAPI) SetRateLimiter(rl *gwmiddleware.RateLimiter) {
+	api.rateLimiter = rl
 }
 
 // RegisterRoutes registers configuration API routes
@@ -55,6 +63,10 @@ func (api *ConfigAPI) RegisterRoutes(r chi.Router) {
 	r.Get("/config/keywords", api.listKeywords)
 	r.Post("/config/keywords", api.uploadKeyword)
 	r.Delete("/config/keywords/{name}", api.deleteKeyword)
+
+	// Rate limit configuration
+	r.Get("/config/rate-limit", api.getRateLimitConfig)
+	r.Put("/config/rate-limit", api.updateRateLimitConfig)
 }
 
 // Provider Response structures
@@ -103,6 +115,84 @@ type UpdateProviderRequest struct {
 type RateLimitRequest struct {
 	RequestsPerMinute int `json:"requests_per_minute"`
 	BurstSize         int `json:"burst_size"`
+	// UserRequestsPerMinute 是全局默认每 end-user RPM；
+	// nil 表示保持现值不变（指针用于区分未提供与显式 0）。
+	UserRequestsPerMinute *int `json:"user_requests_per_minute,omitempty"`
+}
+
+// ClientRateLimitConfigResponse is a read-only view of one client's rate limit override.
+type ClientRateLimitConfigResponse struct {
+	Name                  string `json:"name"`
+	RequestsPerMinute     *int   `json:"requests_per_minute"`      // nil = inherit the global default
+	UserRequestsPerMinute *int   `json:"user_requests_per_minute"` // nil = inherit the global default
+}
+
+// RateLimitConfigResponse is the payload of GET /api/v1/config/rate-limit.
+type RateLimitConfigResponse struct {
+	RequestsPerMinute     int                             `json:"requests_per_minute"`
+	BurstSize             int                             `json:"burst_size"` // reserved, always 0
+	UserRequestsPerMinute int                             `json:"user_requests_per_minute"`
+	Clients               []ClientRateLimitConfigResponse `json:"clients"`
+	HotApply              bool                            `json:"hot_apply"` // live-applies without restart
+}
+
+// getRateLimitConfig returns the current rate limit configuration.
+func (api *ConfigAPI) getRateLimitConfig(w http.ResponseWriter, r *http.Request) {
+	clients := make([]ClientRateLimitConfigResponse, 0)
+	for _, client := range api.config.GatewayAPIClients() {
+		clients = append(clients, ClientRateLimitConfigResponse{
+			Name:                  client.Name,
+			RequestsPerMinute:     client.RateLimit.RequestsPerMinute,
+			UserRequestsPerMinute: client.UserRateLimit.RequestsPerMinute,
+		})
+	}
+	writeJSON(w, http.StatusOK, RateLimitConfigResponse{
+		RequestsPerMinute:     api.config.RateLimit.RequestsPerMinute,
+		UserRequestsPerMinute: api.config.RateLimit.UserRequestsPerMinute,
+		Clients:               clients,
+		HotApply:              api.rateLimiter != nil,
+	})
+}
+
+// updateRateLimitConfig updates the global requests-per-minute limit.
+func (api *ConfigAPI) updateRateLimitConfig(w http.ResponseWriter, r *http.Request) {
+	var req RateLimitRequest
+	if err := decodeJSON(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "Invalid request body", err)
+		return
+	}
+	if req.RequestsPerMinute < 0 {
+		writeError(w, http.StatusBadRequest, "requests_per_minute must be non-negative")
+		return
+	}
+	userRequestsPerMinute := api.config.RateLimit.UserRequestsPerMinute
+	if req.UserRequestsPerMinute != nil {
+		userRequestsPerMinute = *req.UserRequestsPerMinute
+		if userRequestsPerMinute < 0 {
+			writeError(w, http.StatusBadRequest, "user_requests_per_minute must be non-negative")
+			return
+		}
+	}
+
+	old := api.config.RateLimit.RequestsPerMinute
+	oldUser := api.config.RateLimit.UserRequestsPerMinute
+	api.config.RateLimit.RequestsPerMinute = req.RequestsPerMinute
+	api.config.RateLimit.UserRequestsPerMinute = userRequestsPerMinute
+	if err := api.saveConfig(); err != nil {
+		api.config.RateLimit.RequestsPerMinute = old
+		api.config.RateLimit.UserRequestsPerMinute = oldUser
+		writeError(w, http.StatusInternalServerError, "Failed to save configuration", err)
+		return
+	}
+	if api.rateLimiter != nil {
+		api.rateLimiter.SetLimits(req.RequestsPerMinute, api.config.ClientRateLimitMap(), userRequestsPerMinute, api.config.ClientUserRateLimitMap())
+	}
+
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"message":          "Rate limit configuration updated successfully",
+		"hot_apply":        api.rateLimiter != nil,
+		"requires_restart": api.rateLimiter == nil,
+	})
 }
 
 // listProviders lists all providers

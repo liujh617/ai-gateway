@@ -26,6 +26,9 @@ func (s *Server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	middleware.SetLogStream(r.Context(), req.Stream)
+	if !s.checkUserRateLimit(w, r, req.User) {
+		return
+	}
 	if validationErr := req.Validate(); validationErr != nil {
 		s.writeAuditedError(w, r, routes.CompletionsPath, req.Model, validationErr)
 		return
@@ -45,6 +48,11 @@ func (s *Server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.CompletionsPath, externalModel)
 	requestEvent.Body = rawBody(req)
 	s.audit.Record(r.Context(), requestEvent)
+	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+		middleware.SetLogRoute(r.Context(), externalModel, "", "")
+		s.writeAuditedError(w, r, routes.CompletionsPath, externalModel, compat.InvalidRequest(msg, ""))
+		return
+	}
 	if req.Stream {
 		s.streamCompletion(w, r, route, externalModel, req)
 		return

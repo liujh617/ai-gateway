@@ -23,6 +23,9 @@ func (s *Server) handleImageGenerations(w http.ResponseWriter, r *http.Request) 
 		s.writeError(w, r, decodeError(err))
 		return
 	}
+	if !s.checkUserRateLimit(w, r, req.User) {
+		return
+	}
 	if validationErr := req.Validate(); validationErr != nil {
 		s.writeAuditedError(w, r, routes.ImageGenerationsPath, req.Model, validationErr)
 		return

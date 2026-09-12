@@ -45,23 +45,23 @@ type AuditLog struct {
 // UnmarshalJSON 兼容审计 JSONL 文件中的 Event 格式（external_model/status/duration_ms）
 func (l *AuditLog) UnmarshalJSON(data []byte) error {
 	var raw struct {
-		Event            string    `json:"event"`
-		Timestamp        time.Time `json:"timestamp"`
-		RequestID        string    `json:"request_id"`
-		TraceID          string    `json:"trace_id"`
-		Path             string    `json:"path"`
-		Provider         string    `json:"provider"`
-		ExternalModel    string    `json:"external_model"`
-		Status           int       `json:"status"`
-		DurationMS       int64     `json:"duration_ms"`
-		HasPII           bool      `json:"has_pii"`
-		PIIMatches       []struct {
+		Event         string    `json:"event"`
+		Timestamp     time.Time `json:"timestamp"`
+		RequestID     string    `json:"request_id"`
+		TraceID       string    `json:"trace_id"`
+		Path          string    `json:"path"`
+		Provider      string    `json:"provider"`
+		ExternalModel string    `json:"external_model"`
+		Status        int       `json:"status"`
+		DurationMS    int64     `json:"duration_ms"`
+		HasPII        bool      `json:"has_pii"`
+		PIIMatches    []struct {
 			Type string `json:"type"`
 		} `json:"pii_matches"`
-		PIIAction       string          `json:"pii_action"`
-		Body            json.RawMessage `json:"body"`
-		HasContentSafety bool           `json:"has_content_safety"`
-		Error           string          `json:"error"`
+		PIIAction        string          `json:"pii_action"`
+		Body             json.RawMessage `json:"body"`
+		HasContentSafety bool            `json:"has_content_safety"`
+		Error            string          `json:"error"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
