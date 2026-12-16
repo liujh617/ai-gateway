@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-common.sh"
+
+root="$(smoke_root)"
 fake_addr="${AZURE_FAKE_ADDR:-127.0.0.1:19090}"
 gateway_addr="${GATEWAY_AZURE_SMOKE_ADDR:-127.0.0.1:18083}"
 gateway_key="azure-smoke-gateway-key"
-tmpdir="$(mktemp -d)"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/open-ai-gateway-azure-smoke.XXXXXX")"
+run_dir="$tmpdir/cwd"
+mkdir -p "$run_dir"
 config="$tmpdir/config.json"
 fake_log="$tmpdir/azure-fake.log"
 gateway_log="$tmpdir/gateway.log"
@@ -30,7 +35,11 @@ cleanup() {
 }
 trap cleanup EXIT
 
-AZURE_FAKE_ADDR="$fake_addr" go run ./internal/testupstream/azurefake >"$fake_log" 2>&1 &
+(cd "$root" && CGO_ENABLED=0 go build -o "$tmpdir/azurefake" ./internal/testupstream/azurefake)
+(
+  cd "$run_dir" || exit 1
+  exec env AZURE_FAKE_ADDR="$fake_addr" "$tmpdir/azurefake"
+) >"$fake_log" 2>&1 &
 fake_pid=$!
 
 for _ in $(seq 1 30); do
@@ -68,9 +77,15 @@ cat >"$config" <<JSON
 }
 JSON
 
-GATEWAY_CONFIG="$config" GATEWAY_ADDR= GATEWAY_API_KEY= GATEWAY_API_KEYS= \
-  go run ./cmd/gateway >"$gateway_log" 2>&1 &
-gateway_pid=$!
+bin="$(smoke_gateway_binary "$root" "$tmpdir/open-ai-gateway")"
+
+smoke_start_gateway "$bin" "$run_dir" "$gateway_log" \
+  -u GATEWAY_CONFIG \
+  GATEWAY_CONFIG="$config" \
+  GATEWAY_ADDR= \
+  GATEWAY_API_KEY= \
+  GATEWAY_API_KEYS=
+gateway_pid="$smoke_pid"
 
 for _ in $(seq 1 30); do
   if curl -fsS "http://$gateway_addr/healthz" >/dev/null 2>&1; then

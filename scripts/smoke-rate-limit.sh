@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-common.sh"
+
+root="$(smoke_root)"
 addr="${GATEWAY_RATE_LIMIT_ADDR:-127.0.0.1:18082}"
 api_key="${GATEWAY_RATE_LIMIT_API_KEY:-rate-limit-smoke-key}"
-tmpdir="$(mktemp -d)"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/open-ai-gateway-rate-limit-smoke.XXXXXX")"
+run_dir="$tmpdir/cwd"
+mkdir -p "$run_dir"
 config="$tmpdir/config.json"
 headers="$tmpdir/headers.txt"
 body="$tmpdir/body.json"
@@ -39,12 +44,15 @@ cat >"$config" <<JSON
 }
 JSON
 
-GATEWAY_CONFIG="$config" \
+bin="$(smoke_gateway_binary "$root" "$tmpdir/open-ai-gateway")"
+
+smoke_start_gateway "$bin" "$run_dir" "$log" \
+  -u GATEWAY_CONFIG \
+  GATEWAY_CONFIG="$config" \
   GATEWAY_ADDR= \
   GATEWAY_API_KEY= \
-  GATEWAY_API_KEYS= \
-  go run ./cmd/gateway >"$log" 2>&1 &
-pid=$!
+  GATEWAY_API_KEYS=
+pid="$smoke_pid"
 
 for _ in $(seq 1 30); do
   if curl -fsS "http://$addr/healthz" >/dev/null 2>&1; then
@@ -67,6 +75,6 @@ grep -q '"type":"rate_limit_error"' "$body"
 tr -d '\r' <"$headers" | grep -Eqi '^Retry-After: [1-9][0-9]*$'
 
 metrics="$(curl -fsS "http://$addr/metrics")"
-grep -q 'open_ai_gateway_rate_limit_rejections_total{path="/v1/models",client="default"} 1' <<<"$metrics"
+grep -q 'open_ai_gateway_rate_limit_rejections_total{path="/v1/models",client="default",level="client"} 1' <<<"$metrics"
 
 echo "smoke-rate-limit-ok"

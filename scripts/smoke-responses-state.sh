@@ -1,14 +1,32 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-common.sh"
+
+root="$(smoke_root)"
 addr="${GATEWAY_RESPONSES_STATE_SMOKE_ADDR:-127.0.0.1:18086}"
 api_key="${GATEWAY_API_KEY:-test-gateway-key}"
 log="${TMPDIR:-/tmp}/open-ai-gateway-responses-state-smoke.log"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/open-ai-gateway-responses-state-smoke.XXXXXX")"
+run_dir="$tmpdir/cwd"
+mkdir -p "$run_dir"
 
-GATEWAY_ADDR="$addr" GATEWAY_API_KEY="$api_key" go run ./cmd/gateway >"$log" 2>&1 &
-pid=$!
-cleanup() { kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; }
+cleanup() {
+  if [ -n "${pid:-}" ]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  fi
+  rm -rf "$tmpdir"
+}
 trap cleanup EXIT
+
+bin="$(smoke_gateway_binary "$root" "$tmpdir/open-ai-gateway")"
+
+smoke_start_gateway "$bin" "$run_dir" "$log" \
+  -u GATEWAY_CONFIG \
+  GATEWAY_ADDR="$addr" \
+  GATEWAY_API_KEY="$api_key"
+pid="$smoke_pid"
 
 for _ in $(seq 1 30); do
   curl -fsS "http://$addr/healthz" >/dev/null 2>&1 && break

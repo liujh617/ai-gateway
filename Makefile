@@ -41,26 +41,28 @@ check-config:
 check-config-examples:
 	bash scripts/check-config-examples.sh
 
-smoke:
-	bash scripts/smoke-fake.sh
+SMOKE_BIN ?= $(CURDIR)/bin/open-ai-gateway
 
-smoke-responses:
-	bash scripts/smoke-responses.sh
+smoke: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-fake.sh
 
-smoke-responses-tools:
-	bash scripts/smoke-responses-tools.sh
+smoke-responses: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-responses.sh
 
-smoke-responses-state:
-	bash scripts/smoke-responses-state.sh
+smoke-responses-tools: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-responses-tools.sh
 
-smoke-rate-limit:
-	bash scripts/smoke-rate-limit.sh
+smoke-responses-state: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-responses-state.sh
 
-smoke-azure:
-	bash scripts/smoke-azure.sh
+smoke-rate-limit: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-rate-limit.sh
 
-smoke-deepseek:
-	bash scripts/smoke-deepseek.sh
+smoke-azure: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-azure.sh
+
+smoke-deepseek: build
+	GATEWAY_BIN="$(SMOKE_BIN)" bash scripts/smoke-deepseek.sh
 
 smoke-deepseek-skip:
 	DEEPSEEK_API_KEY= bash scripts/smoke-deepseek.sh

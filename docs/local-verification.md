@@ -69,6 +69,10 @@ schema/config.schema.json
 make smoke
 ```
 
+> smoke 脚本会构建一次网关二进制，并在空临时目录中运行它（不加载仓库根的本地 `config.json`），
+> 同时本地 curl 探针强制绕过 `http_proxy`。历史故障与判定方法见
+> [知识库记录](../knowledge/troubleshooting/2026-12-13-local-smoke-false-failure.md)。
+
 Responses API 文本兼容 smoke：
 
 ```bash

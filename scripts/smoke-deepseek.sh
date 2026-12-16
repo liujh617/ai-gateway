@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+source "$(dirname "${BASH_SOURCE[0]}")/lib/smoke-common.sh"
+
+root="$(smoke_root)"
+
 # Always run the deterministic Codex Responses reasoning/tool loop. This covers
 # encrypted reasoning replay without requiring network access or real secrets.
-go test ./internal/api -run 'TestResponses(DeepSeekStatelessReasoningToolRoundTrip|DeepSeekStreamSealsReasoningBeforeFunctionCall)' -count=1
+(cd "$root" && go test ./internal/api -run 'TestResponses(DeepSeekStatelessReasoningToolRoundTrip|DeepSeekStreamSealsReasoningBeforeFunctionCall)' -count=1)
 echo "smoke-deepseek-deterministic-ok"
 
 if [ -z "${DEEPSEEK_API_KEY:-}" ]; then
-	  echo "smoke-deepseek-live-skip: DEEPSEEK_API_KEY is not set"
+	echo "smoke-deepseek-live-skip: DEEPSEEK_API_KEY is not set"
   exit 0
 fi
 
@@ -16,20 +20,30 @@ api_key="${GATEWAY_API_KEY:-trae-local-gateway-key}"
 model="${DEEPSEEK_SMOKE_MODEL:-deepseek-v4-flash}"
 log="${TMPDIR:-/tmp}/open-ai-gateway-deepseek-smoke.log"
 reasoning_key="${GATEWAY_REASONING_KEY:-BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU}"
+tmpdir="$(mktemp -d "${TMPDIR:-/tmp}/open-ai-gateway-deepseek-smoke.XXXXXX")"
+run_dir="$tmpdir/cwd"
+mkdir -p "$run_dir"
+config="$root/config.deepseek.example.json"
 
-GATEWAY_CONFIG=config.deepseek.example.json \
+bin="$(smoke_gateway_binary "$root" "$tmpdir/open-ai-gateway")"
+
+cleanup() {
+  if [ -n "${pid:-}" ]; then
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  fi
+  rm -rf "$tmpdir"
+}
+trap cleanup EXIT
+
+smoke_start_gateway "$bin" "$run_dir" "$log" \
+  -u GATEWAY_CONFIG \
+  GATEWAY_CONFIG="$config" \
   GATEWAY_ADDR="$addr" \
   GATEWAY_API_KEY="$api_key" \
   GATEWAY_REASONING_KEY="$reasoning_key" \
-  DEEPSEEK_API_KEY="$DEEPSEEK_API_KEY" \
-  go run ./cmd/gateway >"$log" 2>&1 &
-pid=$!
-
-cleanup() {
-  kill "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
-}
-trap cleanup EXIT
+  DEEPSEEK_API_KEY="$DEEPSEEK_API_KEY"
+pid="$smoke_pid"
 
 for _ in $(seq 1 30); do
   if curl -fsS "http://$addr/healthz" >/dev/null 2>&1; then
