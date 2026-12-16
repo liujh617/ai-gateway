@@ -195,6 +195,27 @@ func (api *ConfigAPI) updateRateLimitConfig(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+func mergeProviderModels(models []string, defaultModel string) []string {
+	seen := make(map[string]struct{}, len(models)+1)
+	result := make([]string, 0, len(models)+1)
+	add := func(name string) {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			return
+		}
+		if _, ok := seen[name]; ok {
+			return
+		}
+		seen[name] = struct{}{}
+		result = append(result, name)
+	}
+	for _, modelName := range models {
+		add(modelName)
+	}
+	add(defaultModel)
+	return result
+}
+
 // listProviders lists all providers
 func (api *ConfigAPI) listProviders(w http.ResponseWriter, r *http.Request) {
 	providers := make([]ProviderResponse, 0, len(api.config.Providers))
@@ -276,11 +297,13 @@ func (api *ConfigAPI) addProvider(w http.ResponseWriter, r *http.Request) {
 	// Add to config
 	api.config.Providers[req.Name] = providerCfg
 
-	// Add models
-	for _, modelName := range req.Models {
+	// Add models (models list + default_model fallback)
+	for _, modelName := range mergeProviderModels(req.Models, req.DefaultModel) {
 		api.config.Models[modelName] = config.ModelConfig{
 			Provider:      req.Name,
 			UpstreamModel: modelName,
+			Dialect:       "openai-compatible",
+			Capabilities:  []string{"chat"},
 		}
 	}
 
@@ -338,11 +361,13 @@ func (api *ConfigAPI) updateProvider(w http.ResponseWriter, r *http.Request) {
 	// Save back to config
 	api.config.Providers[name] = provider
 
-	// Update models
-	for _, modelName := range req.Models {
+	// Update models (models list + default_model fallback)
+	for _, modelName := range mergeProviderModels(req.Models, req.DefaultModel) {
 		api.config.Models[modelName] = config.ModelConfig{
 			Provider:      name,
 			UpstreamModel: modelName,
+			Dialect:       "openai-compatible",
+			Capabilities:  []string{"chat"},
 		}
 	}
 

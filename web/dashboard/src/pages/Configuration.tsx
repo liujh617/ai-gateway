@@ -93,17 +93,22 @@ const ProviderConfig: React.FC = () => {
   const handleSave = async () => {
     try {
       const values = await form.validateFields()
+      let response
       if (editingProvider) {
-        await axios.put(`/api/v1/config/providers/${editingProvider.name}`, values)
-        message.success('更新成功')
+        response = await axios.put(`/api/v1/config/providers/${editingProvider.name}`, values)
       } else {
-        await axios.post('/api/v1/config/providers', values)
-        message.success('添加成功')
+        response = await axios.post('/api/v1/config/providers', values)
       }
+      const suffix = response?.data?.requires_restart ? '，重启网关后生效' : ''
+      message.success((editingProvider ? '更新成功' : '添加成功') + suffix)
       setModalVisible(false)
       fetchProviders()
-    } catch (error) {
-      message.error('保存失败')
+    } catch (error: any) {
+      if (error?.errorFields) {
+        return
+      }
+      const detail = error?.response?.data?.error?.message || error?.response?.data?.message
+      message.error(detail ? `保存失败：${detail}` : '保存失败')
     }
   }
 
@@ -177,8 +182,11 @@ const ProviderConfig: React.FC = () => {
           <Form.Item name="api_key" label="API Key" rules={[{ required: !editingProvider }]}>
             <Input.Password placeholder={editingProvider ? '留空保持不变' : ''} />
           </Form.Item>
-          <Form.Item name="default_model" label="默认模型">
-            <Input />
+          <Form.Item name="models" label="模型列表" extra="支持多个模型，按回车或逗号添加">
+            <Select mode="tags" tokenSeparators={[',']} placeholder="例如 deepseek-v4-flash, deepseek-v4-pro" />
+          </Form.Item>
+          <Form.Item name="default_model" label="默认模型" extra="模型列表为空时，将默认模型加入模型列表">
+            <Input placeholder="例如 deepseek-v4-flash" />
           </Form.Item>
         </Form>
       </Modal>
