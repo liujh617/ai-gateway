@@ -583,6 +583,9 @@ func (c *Config) Validate() error {
 	if _, _, err := net.SplitHostPort(c.Addr); err != nil {
 		return fmt.Errorf("addr must be host:port: %w", err)
 	}
+	if err := c.validateGatewayCredentialsForBind(); err != nil {
+		return err
+	}
 	if len(c.Providers) == 0 {
 		return fmt.Errorf("at least one provider is required")
 	}
@@ -1113,6 +1116,50 @@ func (c *Config) ClientUserRateLimitMap() map[string]int {
 		}
 	}
 	return limits
+}
+
+var placeholderGatewayAPIKeys = map[string]struct{}{
+	"test-gateway-key":       {},
+	"local-dev-gateway-key":  {},
+	"trae-local-gateway-key": {},
+	"local-dev-key":          {},
+	"test-key":               {},
+	"changeme":               {},
+	"change-me":              {},
+	"replace-me":             {},
+}
+
+// validateGatewayCredentialsForBind prevents documented example keys from being
+// exposed when the gateway listens beyond loopback. Local tests and examples
+// keep using loopback with placeholder keys.
+func (c *Config) validateGatewayCredentialsForBind() error {
+	if isLoopbackListenAddr(c.Addr) {
+		return nil
+	}
+	for _, client := range c.GatewayAPIClients() {
+		if isPlaceholderGatewayAPIKey(client.APIKey) {
+			return fmt.Errorf("gateway API key for client %q uses a documented placeholder value while addr %q is reachable from non-loopback networks; set GATEWAY_API_KEY or api_clients to a strong secret", client.Name, c.Addr)
+		}
+	}
+	return nil
+}
+
+func isLoopbackListenAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	host = strings.Trim(strings.TrimSpace(host), "[]")
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func isPlaceholderGatewayAPIKey(key string) bool {
+	_, ok := placeholderGatewayAPIKeys[strings.ToLower(strings.TrimSpace(key))]
+	return ok
 }
 
 func validateGatewayAPIKey(key string) error {

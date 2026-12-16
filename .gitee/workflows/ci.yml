@@ -17,7 +17,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.22.x"
+          go-version: "1.26.x"
           cache: true
 
       - name: Release check
@@ -30,5 +30,5 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Build image
-        run: make docker-build
+      - name: Build image and run container smoke
+        run: make docker-smoke

@@ -36,6 +36,13 @@ import (
 
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	if shouldHealthcheck(os.Args) {
+		if err := runHealthcheckCommand(os.Getenv("GATEWAY_HEALTHCHECK_URL"), os.Getenv("GATEWAY_ADDR")); err != nil {
+			fmt.Fprintln(os.Stderr, "healthcheck failed:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 

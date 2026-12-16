@@ -3,6 +3,7 @@ config.local.json
 *.local.json
 .env
 .env.*
+!.env.example
 
 # Build outputs
 bin/

@@ -75,9 +75,17 @@ CI 自动化验证见 [CI](docs/ci.md)。
 
 发布流程见 [Release](docs/release.md)。
 
+## 一键发布与安装
+
+- 发布：推送 `vX.Y.Z` tag 会触发 `.github/workflows/release.yml`，执行完整验证、容器运行时 smoke、构建 `linux/amd64` 与 `linux/arm64` 二进制和部署包、发布 GitHub Release，并推送多架构镜像到 `ghcr.io/liujh617/open-ai-gateway`。
+- 安装：下载 Release 中的 `open-ai-gateway-deploy_<version>.tar.gz`，解压后设置 `DEEPSEEK_API_KEY` 并运行 `bash scripts/install.sh`。脚本会生成网关 key 与 reasoning key，写入权限为 `600` 的 `.env`，启动 Docker Compose 并等待容器健康检查通过。
+- 默认只绑定 `127.0.0.1:8080`；公网部署需在反向代理层配置 TLS。生产配置模板 `config.production.example.json` 不包含网关占位 key，非 loopback 监听使用示例占位网关 key 时网关会拒绝启动。
+
+完整步骤和参数见 [Deployment](docs/deployment.md)。
+
 ## 本地运行
 
-默认无配置启动时使用 fake provider，监听 `127.0.0.1:8080`，测试 API key 为 `test-gateway-key`，测试模型为 `test-model`。
+默认无配置启动时使用 fake provider，监听 `127.0.0.1:8080`，测试 API key 为 `test-gateway-key`，测试模型为 `test-model`。示例占位网关 key 仅允许 loopback 监听，非 loopback 绑定必须替换为强随机 key。
 
 在 WSL `Ubuntu-24.04` 中启动：
 

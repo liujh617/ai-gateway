@@ -2,6 +2,37 @@
 
 本文记录 `open-ai-gateway` 的基础部署方式。标准验证环境仍是 WSL `Ubuntu-24.04`。
 
+## 一键安装（Docker Compose）
+
+从 GitHub Release 下载 `open-ai-gateway-deploy_<version>.tar.gz`（版本化部署包同时包含 `docker-compose.yml`、`config.production.example.json`、`.env.example` 和安装脚本）：
+
+```bash
+mkdir open-ai-gateway-deploy
+tar -xzf open-ai-gateway-deploy_<version>.tar.gz -C open-ai-gateway-deploy
+cd open-ai-gateway-deploy
+export DEEPSEEK_API_KEY=<your-deepseek-key>
+bash scripts/install.sh --port 8080
+```
+
+安装脚本会：
+
+1. 检查 `docker` 和 Docker Compose。
+2. 在 `./deploy`（可用 `--dir` 指定）生成 `docker-compose.yml`、`config/config.json` 和权限为 `600` 的 `.env`。
+3. 若未提供 `GATEWAY_API_KEY`、`GATEWAY_REASONING_KEY`，自动生成强随机值；`DEEPSEEK_API_KEY` 必须通过环境变量传入，或在交互终端中隐藏输入。
+4. 启动容器并等待容器健康检查变为 `healthy`，最后探测宿主侧 `/healthz`。
+5. 已存在 `.env` 时复用现有配置，不会覆盖已有密钥。
+
+默认拉取 `ghcr.io/liujh617/open-ai-gateway:latest`，默认只绑定 `127.0.0.1:8080`。生产环境应固定版本并置于 TLS 反向代理之后，例如：
+
+```bash
+GATEWAY_IMAGE=ghcr.io/liujh617/open-ai-gateway:0.4.0 \
+  bash scripts/install.sh --dir /opt/open-ai-gateway --bind 127.0.0.1 --port 8080
+```
+
+安装脚本不会打印密钥；客户端 `GATEWAY_API_KEY` 可从 `./deploy/.env` 读取。`config.production.example.json` 默认配置 DeepSeek `codex-deepseek` 模型（`upstream_model=deepseek-chat`），按需修改 `deploy/config/config.json` 后执行 `docker compose up -d` 生效。审计默认写入命名卷 `/data/audit/agent-trace.jsonl`，保留期 48 小时、总容量上限 100 MiB。
+
+> 公网暴露时必须通过反向代理终止 TLS，不要直接把明文 HTTP 端口暴露到公网。非 loopback 绑定若仍使用 `test-gateway-key` 等示例占位网关 key，网关会拒绝启动。
+
 ## Binary
 
 构建 Linux 静态二进制：
@@ -24,17 +55,21 @@ GATEWAY_CONFIG=config.local.json ./bin/open-ai-gateway
 
 ## Docker
 
-构建镜像：
+发布工作流会构建并推送 `linux/amd64`、`linux/arm64` 多架构镜像到 `ghcr.io/liujh617/open-ai-gateway`。本地构建与运行时 smoke：
 
 ```bash
 make docker-build
+make docker-smoke IMAGE=open-ai-gateway:local
 ```
 
-运行默认 fake provider：
+镜像内置 `HEALTHCHECK`，通过 `open-ai-gateway healthcheck` 探测 `/healthz`，不需要镜像内包含 shell 或 curl。
+
+运行默认 fake provider（监听 `0.0.0.0` 时必须覆盖示例网关 key）：
 
 ```bash
 docker run --rm -p 8080:8080 \
   -e GATEWAY_ADDR=0.0.0.0:8080 \
+  -e GATEWAY_API_KEY=<strong-gateway-key> \
   open-ai-gateway:local
 ```
 
@@ -43,6 +78,7 @@ docker run --rm -p 8080:8080 \
 ```bash
 docker run --rm -p 8080:8080 \
   -e GATEWAY_ADDR=0.0.0.0:8080 \
+  -e GATEWAY_API_KEY=<strong-gateway-key> \
   -e GATEWAY_CONFIG=/config/config.json \
   -e OPENAI_API_KEY=<your-key> \
   -v "$PWD/config.example.json:/config/config.json:ro" \
@@ -66,7 +102,8 @@ docker run --rm -p 8080:8080 \
 - 不要把真实 API key 写入镜像。
 - 优先使用环境变量或 secret manager 注入上游 API key。
 - 部署前执行 `GATEWAY_CONFIG=/config/config.json open-ai-gateway check-config`。
-- 容器监听地址应设置为 `0.0.0.0:8080`。
+- 容器监听地址应设置为 `0.0.0.0:8080`；非 loopback 监听必须配置强随机 `GATEWAY_API_KEY`（或 `api_clients`），禁止使用示例占位 key。
+- 生产模板 `config.production.example.json` 要求外部注入 `GATEWAY_API_KEY`、`DEEPSEEK_API_KEY` 和 `GATEWAY_REASONING_KEY`；`.env` 权限必须保持 `600`。
 - 容器环境建议使用 `log.format=json`。
 - 客户端或反向代理可以传入 `X-Request-Id`；网关会校验后回写该 header，写入 access log，并转发给 OpenAI-compatible 上游。
 - OpenAI-compatible 上游请求会带 `User-Agent: open-ai-gateway/<version>`，用于上游日志关联和调用来源识别。

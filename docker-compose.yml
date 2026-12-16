@@ -1,0 +1,30 @@
+services:
+  gateway:
+    image: ${GATEWAY_IMAGE:-ghcr.io/liujh617/open-ai-gateway:latest}
+    restart: unless-stopped
+    ports:
+      - "${GATEWAY_BIND_ADDR:-127.0.0.1}:${GATEWAY_PORT:-8080}:8080"
+    environment:
+      GATEWAY_ADDR: 0.0.0.0:8080
+      GATEWAY_CONFIG: /config/config.json
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:?set GATEWAY_API_KEY in .env}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?set DEEPSEEK_API_KEY in .env}
+      GATEWAY_REASONING_KEY: ${GATEWAY_REASONING_KEY:?set GATEWAY_REASONING_KEY in .env}
+    volumes:
+      - ${GATEWAY_CONFIG_FILE:-./config/config.json}:/config/config.json:ro
+      - gateway-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/open-ai-gateway", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    stop_grace_period: 15s
+
+volumes:
+  gateway-data:

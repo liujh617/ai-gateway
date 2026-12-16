@@ -9,11 +9,16 @@ All notable changes to this project are documented here.
 - Added a Codex Responses-to-DeepSeek reasoning bridge with stateless encrypted reasoning items, streaming tool loops, route pinning, and cross-instance replay.
 - Added normalized conversation IR and extensible provider dialect registry; DeepSeek is the first verified reasoning dialect.
 - Added configurable AES-256-GCM reasoning envelope keys with active/previous-key rotation and startup capability preflight.
+- Added one-click release automation: pushing a `v*` tag runs verification, container smoke, builds linux/amd64 and linux/arm64 binaries plus a Docker Compose deployment bundle with SHA256SUMS, publishes a GitHub Release, and pushes multi-arch images to GHCR.
+- Added one-click Docker Compose installation via `scripts/install.sh`, `docker-compose.yml`, `.env.example`, and `config.production.example.json`; gateway/reasoning keys are generated when omitted and written to a mode-600 `.env`.
+- Added container `HEALTHCHECK` backed by the new `open-ai-gateway healthcheck` subcommand.
 
 ### Changed
 
 - Responses streaming now completes with `data: [DONE]` and never exposes raw DeepSeek reasoning as visible text or audit event bodies.
 - DeepSeek smoke always runs deterministic offline reasoning/tool-loop coverage; live upstream coverage remains optional when `DEEPSEEK_API_KEY` is set.
+- Non-loopback listens now reject documented placeholder gateway keys (`test-gateway-key`, `local-dev-gateway-key`, etc.), preventing example configurations from exposing known credentials.
+- Docker image builds now support `TARGETOS`/`TARGETARCH` for multi-arch builds and create writable `/app/audit` and `/data` directories owned by the non-root user.
 
 ## 0.3.0 - 2026-07-26
 

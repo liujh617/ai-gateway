@@ -1,0 +1,73 @@
+{
+  "addr": "0.0.0.0:8080",
+  "request_timeout_seconds": 120,
+  "stream_timeout_seconds": 900,
+  "read_header_timeout_seconds": 10,
+  "read_timeout_seconds": 0,
+  "write_timeout_seconds": 0,
+  "idle_timeout_seconds": 120,
+  "shutdown_timeout_seconds": 15,
+  "max_request_body_bytes": 1048576,
+  "log": {
+    "format": "json",
+    "level": "info"
+  },
+  "audit": {
+    "enabled": true,
+    "path": "/data/audit/agent-trace.jsonl",
+    "max_file_bytes": 10485760
+  },
+  "alerting": {
+    "enabled": false,
+    "storage": {
+      "enabled": false,
+      "path": "/data/alerts.jsonl",
+      "max_file_bytes": 10485760
+    }
+  },
+  "rate_limit": {
+    "requests_per_minute": 120,
+    "user_requests_per_minute": 30
+  },
+  "provider_health": {
+    "failure_threshold": 2,
+    "cooldown_seconds": 30
+  },
+  "response_store": {
+    "ttl_seconds": 3600,
+    "max_entries": 1000,
+    "max_context_bytes": 4194304,
+    "max_total_bytes": 67108864
+  },
+  "reasoning_envelope": {
+    "enabled": true,
+    "audience": "ai-gateway-prod",
+    "ttl_seconds": 3600,
+    "max_envelope_bytes": 1048576,
+    "max_plaintext_bytes": 524288,
+    "max_items_per_request": 256,
+    "max_tool_calls_per_turn": 64,
+    "active_key": {
+      "id": "reasoning-primary",
+      "key_env": "GATEWAY_REASONING_KEY"
+    },
+    "previous_keys": []
+  },
+  "providers": {
+    "deepseek": {
+      "type": "openai-compatible",
+      "base_url": "https://api.deepseek.com",
+      "api_key_env": "DEEPSEEK_API_KEY",
+      "timeout_seconds": 120
+    }
+  },
+  "models": {
+    "codex-deepseek": {
+      "provider": "deepseek",
+      "upstream_model": "deepseek-chat",
+      "dialect": "deepseek",
+      "reasoning_replay": true,
+      "capabilities": ["chat"]
+    }
+  }
+}
