@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Layout, Menu } from 'antd'
+import { Button, Layout, Menu } from 'antd'
 import {
   DashboardOutlined,
   AuditOutlined,
@@ -9,6 +9,7 @@ import {
   SettingOutlined,
 } from '@ant-design/icons'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
+import { clearDashboardToken } from '../auth'
 
 const { Sider, Content, Header } = Layout
 
@@ -90,10 +91,20 @@ const MainLayout: React.FC = () => {
       </Sider>
       <Layout>
         <Header style={{
-          padding: 0,
+          padding: '0 16px',
           background: '#fff',
           borderBottom: '1px solid #f0f0f0',
-        }} />
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'flex-end',
+        }}>
+          <Button size="small" onClick={() => {
+            clearDashboardToken()
+            window.location.reload()
+          }}>
+            退出登录
+          </Button>
+        </Header>
         <Content style={{
           margin: '24px 16px',
           padding: 24,
