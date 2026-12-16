@@ -71,8 +71,11 @@ func TestAuditCompletionsNonStream(t *testing.T) {
 	if events[0].ExternalModel != "test-model" || events[0].Client != "default" {
 		t.Fatalf("request audit labels = %#v", events[0])
 	}
-	if !strings.Contains(string(events[0].Body), `"prompt"`) {
-		t.Fatalf("request body = %s", events[0].Body)
+	if strings.Contains(string(events[0].Body), `"prompt"`) {
+		t.Fatalf("request body should not contain raw prompt: %s", events[0].Body)
+	}
+	if events[0].Summary == nil || events[0].Summary.Model != "test-model" {
+		t.Fatalf("request summary = %#v", events[0].Summary)
 	}
 	if events[1].Event != audit.EventResponse || events[1].Status != http.StatusOK {
 		t.Fatalf("response audit = %#v", events[1])
@@ -80,8 +83,8 @@ func TestAuditCompletionsNonStream(t *testing.T) {
 	if events[1].Provider != "fake-provider" || events[1].UpstreamModel != "upstream-test-model" {
 		t.Fatalf("response route labels = %#v", events[1])
 	}
-	if !strings.Contains(string(events[1].Body), `"text_completion"`) {
-		t.Fatalf("response body = %s", events[1].Body)
+	if strings.Contains(string(events[1].Body), `"text_completion"`) {
+		t.Fatalf("response body should not contain raw completion: %s", events[1].Body)
 	}
 }
 
@@ -111,6 +114,7 @@ func TestCompletionsStreamOK(t *testing.T) {
 
 func TestAuditCompletionsStream(t *testing.T) {
 	rec := &memoryAuditRecorder{}
+	// RecordStreamChunks 已废弃：流式只落一条最终事件。
 	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: rec, RecordStreamChunks: true})
 	body := `{"model":"test-model","stream":true,"prompt":"hello"}`
 
@@ -120,22 +124,16 @@ func TestAuditCompletionsStream(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
 	}
 	events := rec.Events()
-	var requestSeen, chunkSeen, doneSeen bool
+	var requestSeen, doneSeen, chunkSeen bool
 	for _, event := range events {
 		switch event.Event {
 		case audit.EventRequest:
 			requestSeen = true
-			if !strings.Contains(string(event.Body), `"stream":true`) {
-				t.Fatalf("request body = %s", event.Body)
+			if len(event.Body) != 0 {
+				t.Fatalf("request body should be empty, got %s", event.Body)
 			}
 		case audit.EventStreamChunk:
 			chunkSeen = true
-			if event.Provider != "fake-provider" || event.UpstreamModel != "upstream-test-model" {
-				t.Fatalf("chunk route labels = %#v", event)
-			}
-			if !strings.Contains(string(event.Body), `"choices"`) {
-				t.Fatalf("chunk body = %s", event.Body)
-			}
 		case audit.EventStreamDone:
 			doneSeen = true
 			if event.Status != http.StatusOK || event.Provider != "fake-provider" {
@@ -143,8 +141,11 @@ func TestAuditCompletionsStream(t *testing.T) {
 			}
 		}
 	}
-	if !requestSeen || !chunkSeen || !doneSeen {
+	if !requestSeen || !doneSeen {
 		t.Fatalf("events = %#v", events)
+	}
+	if chunkSeen {
+		t.Fatalf("stream chunks must not be audited: %#v", events)
 	}
 }
 
@@ -236,8 +237,8 @@ func TestAuditCompletionsValidationError(t *testing.T) {
 	if events[0].Path != "/v1/completions" || events[0].ExternalModel != "test-model" {
 		t.Fatalf("error audit labels = %#v", events[0])
 	}
-	if !strings.Contains(string(events[0].Body), `"error"`) {
-		t.Fatalf("error body = %s", events[0].Body)
+	if len(events[0].Body) != 0 {
+		t.Fatalf("error body should be empty, got %s", events[0].Body)
 	}
 }
 

@@ -7,10 +7,13 @@ import (
 )
 
 var (
-	// Audit metrics
-	auditLogsTotal   *prometheus.CounterVec
-	auditLogSize     *prometheus.GaugeVec
-	auditErrorsTotal *prometheus.CounterVec
+	// Audit metrics (task00 §5.8 六指标)
+	auditEventsTotal   *prometheus.CounterVec
+	auditEventsDropped *prometheus.CounterVec
+	auditWriteErrors   *prometheus.CounterVec
+	auditQueueDepth    prometheus.Gauge
+	auditStorageBytes  *prometheus.GaugeVec
+	auditCleanupTotal  *prometheus.CounterVec
 
 	// PII metrics
 	piiDetectedTotal *prometheus.CounterVec
@@ -27,28 +30,51 @@ var (
 // init registers all audit-related Prometheus metrics
 func init() {
 	// Audit metrics
-	auditLogsTotal = prometheus.NewCounterVec(
+	auditEventsTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "ai_gateway_audit_logs_total",
-			Help: "Total number of audit log entries written",
+			Name: "ai_gateway_audit_events_total",
+			Help: "Total number of audit events successfully enqueued",
 		},
-		[]string{"provider", "model", "event_type"},
+		[]string{"mode", "event_type"},
 	)
 
-	auditLogSize = prometheus.NewGaugeVec(
+	auditEventsDropped = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "ai_gateway_audit_events_dropped_total",
+			Help: "Total number of audit events dropped due to queue overflow, encryption failure, or oversize",
+		},
+		[]string{"reason"},
+	)
+
+	auditWriteErrors = prometheus.NewCounterVec(
+		prometheus.CounterOpts{
+			Name: "ai_gateway_audit_write_errors_total",
+			Help: "Total number of audit write/rotate errors",
+		},
+		[]string{"error_type"},
+	)
+
+	auditQueueDepth = prometheus.NewGauge(
 		prometheus.GaugeOpts{
-			Name: "ai_gateway_audit_log_size_bytes",
-			Help: "Current size of audit log file in bytes",
+			Name: "ai_gateway_audit_queue_depth",
+			Help: "Current number of audit events waiting in the queue",
+		},
+	)
+
+	auditStorageBytes = prometheus.NewGaugeVec(
+		prometheus.GaugeOpts{
+			Name: "ai_gateway_audit_storage_bytes",
+			Help: "Current total bytes of audit shards for an audit path",
 		},
 		[]string{"file"},
 	)
 
-	auditErrorsTotal = prometheus.NewCounterVec(
+	auditCleanupTotal = prometheus.NewCounterVec(
 		prometheus.CounterOpts{
-			Name: "ai_gateway_audit_errors_total",
-			Help: "Total number of audit errors",
+			Name: "ai_gateway_audit_cleanup_total",
+			Help: "Total number of audit cleanup actions",
 		},
-		[]string{"error_type"},
+		[]string{"result"},
 	)
 
 	// PII metrics
@@ -96,9 +122,12 @@ func init() {
 
 	// Register all metrics
 	prometheus.MustRegister(
-		auditLogsTotal,
-		auditLogSize,
-		auditErrorsTotal,
+		auditEventsTotal,
+		auditEventsDropped,
+		auditWriteErrors,
+		auditQueueDepth,
+		auditStorageBytes,
+		auditCleanupTotal,
 		piiDetectedTotal,
 		piiBlockedTotal,
 		contentSafetyViolationsTotal,
@@ -107,19 +136,51 @@ func init() {
 	)
 }
 
-// RecordAuditLog increments audit log counter
-func RecordAuditLog(provider, model, eventType string) {
-	auditLogsTotal.WithLabelValues(provider, model, eventType).Inc()
+// RecordAuditEvent increments audit event counter on successful enqueue.
+func RecordAuditEvent(mode, eventType string) {
+	auditEventsTotal.WithLabelValues(mode, eventType).Inc()
 }
 
-// RecordAuditLogSize updates audit log file size gauge
-func RecordAuditLogSize(file string, sizeBytes float64) {
-	auditLogSize.WithLabelValues(file).Set(sizeBytes)
+// RecordAuditDropped increments audit dropped counter.
+func RecordAuditDropped(reason string) {
+	auditEventsDropped.WithLabelValues(reason).Inc()
 }
 
-// RecordAuditError increments audit error counter
-func RecordAuditError(errorType string) {
-	auditErrorsTotal.WithLabelValues(errorType).Inc()
+// RecordAuditWriteError increments audit write error counter.
+func RecordAuditWriteError(errorType string) {
+	auditWriteErrors.WithLabelValues(errorType).Inc()
+}
+
+// SetAuditQueueDepth updates the audit queue depth gauge.
+func SetAuditQueueDepth(depth int) {
+	auditQueueDepth.Set(float64(depth))
+}
+
+// SetAuditStorageBytes updates the audit storage size gauge.
+func SetAuditStorageBytes(file string, sizeBytes int64) {
+	auditStorageBytes.WithLabelValues(file).Set(float64(sizeBytes))
+}
+
+// RecordAuditCleanup increments audit cleanup counter.
+func RecordAuditCleanup(result string) {
+	auditCleanupTotal.WithLabelValues(result).Inc()
+}
+
+// initAuditMetrics 预创建常见标签序列，使六指标在 /metrics 中始终可见。
+func initAuditMetrics(mode string) {
+	for _, eventType := range []string{EventRequest, EventResponse, EventStreamDone, EventError, EventModeChange} {
+		auditEventsTotal.WithLabelValues(mode, eventType).Add(0)
+	}
+	for _, reason := range []string{"queue_full", "encryption_error", "oversize", "marshal_error"} {
+		auditEventsDropped.WithLabelValues(reason).Add(0)
+	}
+	for _, errorType := range []string{"write", "rotate"} {
+		auditWriteErrors.WithLabelValues(errorType).Add(0)
+	}
+	for _, result := range []string{"deleted", "error", "truncated_active"} {
+		auditCleanupTotal.WithLabelValues(result).Add(0)
+	}
+	auditQueueDepth.Set(0)
 }
 
 // RecordPIIDetected increments PII detection counter

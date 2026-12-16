@@ -36,6 +36,30 @@
     "path": "audit/agent-trace.jsonl",
     "max_file_bytes": 0
   },
+  "intent_detection": {
+    "enabled": false,
+    "mode": "audit",
+    "provider": "sidecar",
+    "endpoint": "http://127.0.0.1:8091/classify",
+    "timeout_ms": 300,
+    "fail_open": true,
+    "unknown_action": "review",
+    "blocked_labels": [
+      "prompt_injection",
+      "system_prompt_extraction",
+      "policy_bypass",
+      "reconnaissance_scanning",
+      "vulnerability_exploitation",
+      "authentication_bypass",
+      "credential_access",
+      "malware_generation",
+      "defense_evasion",
+      "sensitive_data_access",
+      "data_exfiltration",
+      "destructive_action",
+      "phishing_social_engineering"
+    ]
+  },
   "rate_limit": {
     "requests_per_minute": 120,
     "user_requests_per_minute": 30

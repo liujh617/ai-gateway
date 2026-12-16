@@ -20,7 +20,7 @@ make test-line-endings
 - WSL distro: `Ubuntu-24.04`
 - Shell: bash
 - Working directory: Windows 仓库路径在 WSL 中的挂载路径，例如 `/mnt/e/code/open-ai-gateway`
-- Go runtime: 使用 Ubuntu-24.04 内安装的 Go 工具链，当前基线为 Go 1.22
+- Go runtime: 使用 Ubuntu-24.04 内安装的 Go 工具链，版本以仓库 [go.mod](../go.mod) 的 `go` 指令为唯一基准（当前 Go 1.25）
 
 除非任务明确说明，否则所有构建、测试、lint、集成验证和手工 curl 验证都应在 `Ubuntu-24.04` 中执行。
 

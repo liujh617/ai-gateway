@@ -73,7 +73,7 @@ func (s *Server) handleAnthropicMessages(w http.ResponseWriter, r *http.Request)
 	requestEvent.Provider = route.ProviderName
 	requestEvent.UpstreamModel = route.UpstreamModel
 	requestEvent.Body = bodyBytes
-	s.audit.Record(r.Context(), requestEvent)
+	s.recordAudit(r.Context(), requestEvent)
 
 	// Apply stream timeout for streaming requests so long-running SSE
 	// connections are bounded by the configured limit, not the provider's
@@ -142,7 +142,7 @@ func (s *Server) copyAnthropicResponse(w http.ResponseWriter, r *http.Request, p
 		errorEvent.UpstreamModel = upstreamModel
 		errorEvent.Body = auditWriter.bytes()
 		errorEvent.Error = "stream_error"
-		s.audit.Record(r.Context(), errorEvent)
+		s.recordAudit(r.Context(), errorEvent)
 		return
 	}
 
@@ -151,7 +151,7 @@ func (s *Server) copyAnthropicResponse(w http.ResponseWriter, r *http.Request, p
 	responseEvent.UpstreamModel = upstreamModel
 	responseEvent.Status = upstreamResp.StatusCode
 	responseEvent.Body = auditWriter.bytes()
-	s.audit.Record(r.Context(), responseEvent)
+	s.recordAudit(r.Context(), responseEvent)
 }
 
 // bodyHasStream checks whether the request body has "stream":true at the

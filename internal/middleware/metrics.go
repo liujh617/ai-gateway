@@ -14,15 +14,18 @@ import (
 )
 
 type Metrics struct {
-	mu                  sync.Mutex
-	requests            map[metricKey]requestMetric
-	tokens              map[TokenMetricKey]int64
-	costs               map[CostMetricKey]float64
-	rateLimitRejections map[RateLimitRejectionMetricKey]int64
-	circuitOpen         map[circuitOpenMetricKey]int64
-	fallbacks           map[fallbackMetricKey]int64
-	health              map[string]bool
-	responseStore       *responsestore.Store
+	mu                    sync.Mutex
+	requests              map[metricKey]requestMetric
+	tokens                map[TokenMetricKey]int64
+	costs                 map[CostMetricKey]float64
+	rateLimitRejections   map[RateLimitRejectionMetricKey]int64
+	intentClassifications map[intentClassificationMetricKey]int64
+	intentFailures        map[string]int64
+	intentInferenceMS     float64
+	circuitOpen           map[circuitOpenMetricKey]int64
+	fallbacks             map[fallbackMetricKey]int64
+	health                map[string]bool
+	responseStore         *responsestore.Store
 }
 
 func (m *Metrics) SetResponseStore(store *responsestore.Store) {
@@ -74,6 +77,11 @@ type RateLimitRejectionMetricKey struct {
 	Level  string // "client" 或 "user"，标识触发限流的层级
 }
 
+type intentClassificationMetricKey struct {
+	Label  string
+	Action string
+}
+
 type circuitOpenMetricKey struct {
 	Path     string
 	Model    string
@@ -91,13 +99,15 @@ type fallbackMetricKey struct {
 
 func NewMetrics() *Metrics {
 	return &Metrics{
-		requests:            make(map[metricKey]requestMetric),
-		tokens:              make(map[TokenMetricKey]int64),
-		costs:               make(map[CostMetricKey]float64),
-		rateLimitRejections: make(map[RateLimitRejectionMetricKey]int64),
-		circuitOpen:         make(map[circuitOpenMetricKey]int64),
-		fallbacks:           make(map[fallbackMetricKey]int64),
-		health:              make(map[string]bool),
+		requests:              make(map[metricKey]requestMetric),
+		tokens:                make(map[TokenMetricKey]int64),
+		costs:                 make(map[CostMetricKey]float64),
+		rateLimitRejections:   make(map[RateLimitRejectionMetricKey]int64),
+		intentClassifications: make(map[intentClassificationMetricKey]int64),
+		intentFailures:        make(map[string]int64),
+		circuitOpen:           make(map[circuitOpenMetricKey]int64),
+		fallbacks:             make(map[fallbackMetricKey]int64),
+		health:                make(map[string]bool),
 	}
 }
 
@@ -195,6 +205,42 @@ func (m *Metrics) ObserveRateLimitRejection(path, client, level string) {
 		Level:  level,
 	}
 	m.rateLimitRejections[key]++
+}
+
+func (m *Metrics) ObserveIntentClassification(label, action string) {
+	if m == nil {
+		return
+	}
+	if label == "" {
+		label = "unknown"
+	}
+	if action == "" {
+		action = "allow"
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.intentClassifications[intentClassificationMetricKey{Label: label, Action: action}]++
+}
+
+func (m *Metrics) ObserveIntentFailure(reason string) {
+	if m == nil {
+		return
+	}
+	if reason == "" {
+		reason = "request_error"
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.intentFailures[reason]++
+}
+
+func (m *Metrics) ObserveIntentInference(duration time.Duration) {
+	if m == nil {
+		return
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.intentInferenceMS += float64(duration.Milliseconds())
 }
 
 func (m *Metrics) ObserveProviderCircuitOpen(path, model, providerName, client string) {
@@ -318,6 +364,29 @@ func (m *Metrics) WritePrometheus(w http.ResponseWriter) {
 			item.Value,
 		)
 	}
+
+	intentSnapshot := m.IntentClassificationSnapshot()
+	fmt.Fprintln(w, "# HELP open_ai_gateway_intent_classifications_total Total intent classification decisions.")
+	fmt.Fprintln(w, "# TYPE open_ai_gateway_intent_classifications_total counter")
+	for _, item := range intentSnapshot {
+		fmt.Fprintf(w,
+			"open_ai_gateway_intent_classifications_total{label=%q,action=%q} %d\n",
+			item.Key.Label,
+			item.Key.Action,
+			item.Value,
+		)
+	}
+
+	intentFailureSnapshot := m.IntentFailureSnapshot()
+	fmt.Fprintln(w, "# HELP open_ai_gateway_intent_failures_total Total intent classification failures.")
+	fmt.Fprintln(w, "# TYPE open_ai_gateway_intent_failures_total counter")
+	for _, item := range intentFailureSnapshot {
+		fmt.Fprintf(w, "open_ai_gateway_intent_failures_total{reason=%q} %d\n", item.Reason, item.Value)
+	}
+
+	fmt.Fprintln(w, "# HELP open_ai_gateway_intent_inference_duration_ms_total Total intent inference duration in milliseconds.")
+	fmt.Fprintln(w, "# TYPE open_ai_gateway_intent_inference_duration_ms_total counter")
+	fmt.Fprintf(w, "open_ai_gateway_intent_inference_duration_ms_total %.0f\n", m.IntentInferenceSnapshot())
 
 	circuitOpenSnapshot := m.CircuitOpenSnapshot()
 	fmt.Fprintln(w, "# HELP open_ai_gateway_provider_circuit_open_total Total provider attempts skipped because the circuit was open.")
@@ -511,6 +580,16 @@ type CircuitOpenMetricItem struct {
 	Value int64
 }
 
+type IntentClassificationMetricItem struct {
+	Key   intentClassificationMetricKey
+	Value int64
+}
+
+type IntentFailureMetricItem struct {
+	Reason string
+	Value  int64
+}
+
 func (m *Metrics) RateLimitRejectionSnapshot() []RateLimitRejectionMetricItem {
 	if m == nil {
 		return nil
@@ -559,6 +638,50 @@ func (m *Metrics) CircuitOpenSnapshot() []CircuitOpenMetricItem {
 		return left.Client < right.Client
 	})
 	return items
+}
+
+func (m *Metrics) IntentClassificationSnapshot() []IntentClassificationMetricItem {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	items := make([]IntentClassificationMetricItem, 0, len(m.intentClassifications))
+	for key, value := range m.intentClassifications {
+		items = append(items, IntentClassificationMetricItem{Key: key, Value: value})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if cmp := strings.Compare(items[i].Key.Label, items[j].Key.Label); cmp != 0 {
+			return cmp < 0
+		}
+		return items[i].Key.Action < items[j].Key.Action
+	})
+	return items
+}
+
+func (m *Metrics) IntentFailureSnapshot() []IntentFailureMetricItem {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	items := make([]IntentFailureMetricItem, 0, len(m.intentFailures))
+	for reason, value := range m.intentFailures {
+		items = append(items, IntentFailureMetricItem{Reason: reason, Value: value})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		return items[i].Reason < items[j].Reason
+	})
+	return items
+}
+
+func (m *Metrics) IntentInferenceSnapshot() float64 {
+	if m == nil {
+		return 0
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.intentInferenceMS
 }
 
 func (m *Metrics) FallbackSnapshot() []FallbackMetricItem {

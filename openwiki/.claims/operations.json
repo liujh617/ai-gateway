@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4f4941e8d1baba25c82da7efca0c743351aa09418cddfc86814f14220c3c14b2",
+  "claims": [
+    {
+      "id": "claim_7a14544b24e94ac0a1555e17f0eb0eab",
+      "statement": "配置优先取 GATEWAY_CONFIG，未设置时在当前工作目录查找 config.json，仍找不到则使用 fake provider 的内置默认配置。",
+      "evidence": [
+        {
+          "resource": "repo://cmd/gateway/main.go#L50-L52",
+          "version": "repo-lines-v1:sha256:7cf63a820f742dc39bdc790349cedf061494851633d09a493a91857143de0332:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY1NmEyOWFjMzc2NTg4MTQ3MDRkMzdlZDk5YWRmMThmZTExZTc0ZTZiNmEzMTRhZDllMjZiOTgwNWE5NzA0OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZDhhZGQ4MzlhZWU4MDU3NmY1OWI4NTAyOTcxNmVjNTJjNjE2MjQ2ZTA0OTM1NGU0YzliYzcyMjA1MzJmNzVkOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOTc4YmVhOWVkZmZkNTc1ZTM2YjhjZmVlYjEyZGM3YzRmYTA0ZWI1ZTRhYmRmNWYyMjJiODkwY2U5ZDQwMmZiYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZTQ5MjM3NjRlMWIyZTBiOTFkN2M5NjRkOTgzYjBkZjA0MjVjODU4MjliYTAxYTYzYjFlMzVkNTczMzRlY2NmYiJ9"
+        },
+        {
+          "resource": "repo://internal/config/config.go#L322-L339",
+          "version": "repo-lines-v1:sha256:93a72cc64aea374cff7560d5143f8e7bf535eed73d9876937995730def45031b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YWQ5OGI1MDAzMTQzZGJjZTk4NGM4MjczNGJkOGJlOWYwZTEyOGRjYWQ4MTQzMDMxYWVhNTVhMmNjNDkwMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkMTNmZTI1NmE3NDQ4Zjg2ZmYwYjI3YTIxZDY4ZmY4MTQ4MDg0Y2IzODA2NTU5MTYxMDAzMDU4MTA0YzhhZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyYzgzZTBiMjhlZGI3OWI5MmFkZTg2ZmRlYzI2NGYxN2M5M2RiYWRhMmVlNDEwMzg5ZTYzMzdlZmNkMDM4MDYifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc530967b97948f88e664542ef156333",
+      "statement": "配置文件按单一 JSON 值严格解析，尾随 JSON 不会被静默忽略。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L225-L225",
+          "version": "repo-lines-v1:sha256:6fa5798b31552ebdfca6a6e8147d5167ab32efee600121108b9f1e1764fca61f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmZhNTc5OGIzMTU1MmViZGZjYTZhNmU4MTQ3ZDUxNjdhYjMyZWZlZTYwMDEyMTEwOGI5ZjFlMTc2NGZjYTYxZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNmZhNTc5OGIzMTU1MmViZGZjYTZhNmU4MTQ3ZDUxNjdhYjMyZWZlZTYwMDEyMTEwOGI5ZjFlMTc2NGZjYTYxZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDI5MzVkYjk2YzA4NTZiYjRjMDIxOTY5YWY4ZDQ2MjNmM2RmZTkyMzFlZjM1NDVkZGJmMzAwOWQ5NDhlNDE4NiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiODljZTc5NTI5Y2NhZjgzY2IyNDU2MmE3ODFiMDg4MDI5MWMyZDkzNmRjZTUxZmEyY2E5Njc0MGVlMmMzMGYyMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c172facf74a64a94b385c7f40bd39ba3",
+      "statement": "审计默认关闭，默认使用 NoopRecorder；开启后会记录完整请求与响应 body。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L228-L232",
+          "version": "repo-lines-v1:sha256:5b67a38027b837daf370330bb5062711e6e5f265848c4a674ba12d431ee266a6:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYzZjIwNjkwNWJmYjJkNDFlY2ZjMmQzZDZiMmQwNzNmNTM2MmM0ZjczNDRhZTVmYzU5ZDMyYWM4OWViMDE0MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMjUxMGUxNjM0MjllMWNmYmVhNjgyM2VkMDFhNTBkMjI5MjBhZWZmOGEwNTUwMjFkMWNmMWQyOTQwMzMyYWMyNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYThmNDY4NWMyY2IwODA3NjExM2NkOGUzOTZkOTVhNTQ1MDBkODYwM2U2MGRhODBiOWU5NDE0YzM0MzQ0MTAyNiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTU4NTBkZjZmY2U0NDEyZDBhYTljOWIzZjU1Y2ZjNGMwYjA5ZjM2ZTA3OGIyOGZhY2JkMTg5MDI5ZTBkM2Y5YyJ9"
+        },
+        {
+          "resource": "repo://internal/audit/audit.go#L28-L56",
+          "version": "repo-lines-v1:sha256:897f4de411a4a05f01341b1ee3a3edcf2f8696951c6d72ae4b23f1abbbc2b3c5:eyJzZWxlY3RlZExpbmVDb3VudCI6MjksImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjRkMTA3NGI4NDY5OTk2MjdmMTA4MjAzNWM4ZjM4MjQ5YWViOTllMTU0OTZjZTYyZDFiOTJlN2ViNTQxY2M3YjgiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjcwMjc4ODBlOWE1YzA0NGY2NjdhMTFlZTJhZDdjOTNhYmY5NjA0MjhkNWFiODFmZTA3ZjE2NDlmZDkyMzc5ZmUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6Ijk4ZmUxMzZiMzAzYjRlMWFiOTEwZDhjYTI1ZDcwZTM1MWIwMjljYTQwMWI2MDhhNzU5YmRmZmJkNDAyMTlkNDQifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_ca8f47d698604bfcb6edabbaf2688525",
+      "statement": "审计没有任何保留期或按龄删除逻辑，且 max_file_bytes 默认为 0 表示永不轮转，设置后最多保留当前文件与 .1 两份。",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/audit.go#L164-L185",
+          "version": "repo-lines-v1:sha256:d71057f4a84a6b94a1bc14b5fafe2c9d2ec870143be175035d1e0cc843b3d9db:eyJzZWxlY3RlZExpbmVDb3VudCI6MjIsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjFlYjNlZTI4NTAwMzA0YzQ0YmExNDk1Y2E5NTgzNWNmZTg5ZmNhNTYyY2EwMjlhYjJiZmIyYTQxYjg1MmU1NTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjhkYjhiNmFkMGVkOGUxNjZiMzhhOTQxNDk5NTY5MmVhNGU0MTg3M2Q3ZjcwNTZlMGE5YTEyNmE5NWZkYTBjN2YiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ0Nzc1ZDk5NWUzOWU5ZDM5YmQzMTBmYTI4ZTllNDM4NjI1Yzc3YjMxYTc3ZTE5NDljNzgwZjRjNWUxN2RjMWIifQ"
+        },
+        {
+          "resource": "repo://internal/config/config.go#L165-L172",
+          "version": "repo-lines-v1:sha256:a2bc9984848e6d0c4a0672abf0eab18cd9c0374317dddefcec735b826edf06c2:eyJzZWxlY3RlZExpbmVDb3VudCI6OCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWNiNGNhODMxNWM3ZjUyNGM5YmE0MTBhNTJmNmVjOWZjYzdiNTJhZjBjYzc1NDJmOWY4N2Q4NTU0NjllNmQ0NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmM3Njg0ZGZiYmI2NTJjZGM1ZTI5NWZmYTY2MWQxNmYwOTQ2NzA0Y2JkZjBkNDBlMjFiZGMyMTY2MWIzODkzMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMWFkZTEyZTVkYjMyOTdkZjA5YTVjNDFkYjhkOTlmMzI2OWRlMTFkYmU4ZDM5ZmRlYTU4MDhjMWM5ZDU0ZjRiMCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ddf0a589f6ed497886613cf11d8aa9c9",
+      "statement": "审计 body 加密失败时降级为明文落盘，且只记录 Debug 日志。",
+      "evidence": [
+        {
+          "resource": "repo://internal/audit/audit.go#L131-L143",
+          "version": "repo-lines-v1:sha256:b7304159d905e020f576e807f7a77c81e1e6b8a08e824d1c4b56a22231e20c8a:eyJzZWxlY3RlZExpbmVDb3VudCI6MTMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyY2EyNGQxYzZhMDkyM2JkZGExMjc2ZGFkNTk5NDBiNmQxOGFkYjk1NzQ4MzUyZWM2YWM3YTY0Y2EwNmQ4NGQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjY3Y2RhODJkYTYwNjIzOGUwNWU2MjM5OTU2OWM1ZWUwMzk5MzQxOTY0OGFlNWQ0M2EyYmY4Y2Q2MzQ3ZjgyNjMiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjdkOWM1NWZlNTM0MjBiMWFkMWI2NGY3ZTFmYTk5MmFlODA0ZDE5YTI0MjUyNjAzZDU2YmJkNDU0NmExMDQ0YTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjRmNTI0Njk3YWExNGYwNWU0ZTJlNzVlYmVhNTBhZTEyNTk4YzVjZWU1OTY2MWVjYmYzMWY2MjA4ODNiYmY4MDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_6ff54e0a5d964c25b73e9e069ff36bc0",
+      "statement": "Responses store 同时受 TTL、条目数、单条字节与总字节四重上限约束，采用 LRU 与惰性过期，不启动后台 goroutine。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L160-L160",
+          "version": "repo-lines-v1:sha256:f667ca8c26fa7d6c7c1e343e5850b0344427faff9b5844d4f3a9ae392c9e54ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY2N2NhOGMyNmZhN2Q2YzdjMWUzNDNlNTg1MGIwMzQ0NDI3ZmFmZjliNTg0NGQ0ZjNhOWFlMzkyYzllNTRmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY2N2NhOGMyNmZhN2Q2YzdjMWUzNDNlNTg1MGIwMzQ0NDI3ZmFmZjliNTg0NGQ0ZjNhOWFlMzkyYzllNTRmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2ExOWM2ZWI3Y2FiYjAxYzQ2YzcxNjJlZTcxZjljMDdjNmEwMmVkYjMxYzMwMzVjNTQ3ZDhlYzI5Mjg0ZTk0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDk4NDdhNmI0OTBiYzliMjkzZjQ2Mjk4M2QwMTAzMjBhYzI3OWNkMjlmOTQwNmUwNzRkZWI5ZmEzNjY2ZTg4MiJ9"
+        },
+        {
+          "resource": "repo://internal/responsestore/store.go#L44-L53",
+          "version": "repo-lines-v1:sha256:f9e1901f59e41ae208971bc55206b47494990b9c52c7c2702547864ffb23953e:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjMxNjY4MTQ2Mzk0YmY2NjQ0ZDJjYWExYzdkYWQ5ZGU1MWUzY2RiZWFhYjY1ZGFiNWYwYTE1ZWU4OGRkOTRmNDEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg3NDllYTFlMjU1ZDRjZGU5MmFjYTQzZGJlNzY1Y2NjNTVmOGRkOWE5NzYzYWQzYmVjOTg3Zjc1MTk4ZTA5MzAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZhYTNhMmIzMmMzNzIyYmFmNmQ4Y2M0Yjg3YTQyN2U5MWU1ZDhmODFjODAxZGI5YTdhMTc3NzkyMTQ4MjFkMzcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_d35241bc16694aaea21f617abd06e0a6",
+      "statement": "告警存储单文件上限默认 100 MiB，但轮转文件不会被删除，也没有总量上限。",
+      "evidence": [
+        {
+          "resource": "repo://internal/alert/storage.go#L89-L112",
+          "version": "repo-lines-v1:sha256:11f7f23d96cf296c46d52b126d1cef3412a6a5134e21e3a698ea5060b3418e1d:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6Ijg5MDM2YjY3ZDc4NDYwZjQxZGY5YmFmYjdjOGNiZDI3ZjU2NzdkZDUxN2ZhYjMzOGQ2MDVmY2Q0ZmZkZjBlOTEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjE2MzFiNmUyY2EwN2Q4YmFmMGViNDRlNzQ5ZGJmNDkwYjM5MmUzYTUzNGVmNjEwMjI3NzExNDZjZGY5YWYxYTIiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjQ3OTZmMWYzNzc5ZmRjYjY3N2Y3YTQ5MWNkZmQ3M2RjNDk2ZjE2NDdhN2Y5ZTg4ZDgzNGEwMDA0YmQ0YTYzM2MifQ"
+        },
+        {
+          "resource": "repo://internal/config/alerting_config.go#L240-L242",
+          "version": "repo-lines-v1:sha256:111a21a971a61dc7b53c7e88e54f5d43bb7fe57748a9ed3e7960c67ebd29f6aa:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjBmOTUxMjdkYzVhNmNjNjRiZjBlNmI1NzMzZGMzOTc4MDhjOWRkMmY1MmI0N2I5YzVkZmZiZGExNDVmYzM2NyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjdjZGE4MmRhNjA2MjM4ZTA1ZTYyMzk5NTY5YzVlZTAzOTkzNDE5NjQ4YWU1ZDQzYTJiZjhjZDYzNDdmODI2MyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTg5MjkyYzA3MTNjZjg4NGQ5MTMwMzA1MjdjMGY3MDY3N2ExNjAzNmRiZTNkNGYwZWI4ZTJiODE0ZWZjYzQ1ZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjEsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2f756b845b0748be919372b3cbf482a1",
+      "statement": "网关限流使用 1 分钟固定窗口，并惰性清理过期桶。",
+      "evidence": [
+        {
+          "resource": "repo://internal/middleware/rate_limit.go",
+          "version": "repo-file-v1:sha256:67fbb445b4a03690e4863c90cd02a1a5faf517304c8330f0dc87838390e94877"
+        }
+      ]
+    },
+    {
+      "id": "claim_f426daf857e84e9d89e143d1e8d3b8b8",
+      "statement": "项目目标约束要求审计保留 48 小时、最大 100 MiB，且默认只记录元数据与摘要。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:82693c88692360848da118c43754da8aa09a9945c640773bb29eeb27949c34ca"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

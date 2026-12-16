@@ -41,13 +41,13 @@ func TestLoadDefaultConfig(t *testing.T) {
 	if cfg.Log.Format != "text" || cfg.Log.Level != "info" {
 		t.Fatalf("log config = %#v", cfg.Log)
 	}
-	if cfg.Audit.Enabled {
-		t.Fatal("audit should be disabled by default")
+	if !cfg.Audit.Enabled || cfg.Audit.ActiveMode() != config.AuditModeSummary {
+		t.Fatalf("audit mode = %q, want default summary", cfg.Audit.ActiveMode())
 	}
 	if cfg.Audit.Path != "audit/agent-trace.jsonl" {
 		t.Fatalf("audit path = %q", cfg.Audit.Path)
 	}
-	if cfg.Audit.MaxFileBytes != 0 {
+	if cfg.Audit.MaxFileBytes != config.DefaultAuditFileMaxBytes {
 		t.Fatalf("audit max file bytes = %d", cfg.Audit.MaxFileBytes)
 	}
 	if cfg.ResponseStore == nil || !cfg.ResponseStore.Enabled() {
@@ -935,7 +935,7 @@ func TestEnvironmentAPIKeysRejectsEmptyEntry(t *testing.T) {
 func TestEnvironmentAuditOverrides(t *testing.T) {
 	t.Setenv("GATEWAY_AUDIT_ENABLED", "true")
 	t.Setenv("GATEWAY_AUDIT_PATH", "audit/env-agent-trace.jsonl")
-	t.Setenv("GATEWAY_AUDIT_MAX_FILE_BYTES", "2048")
+	t.Setenv("GATEWAY_AUDIT_MAX_FILE_BYTES", "2097152")
 
 	cfg, err := config.Load("")
 	if err != nil {
@@ -947,8 +947,8 @@ func TestEnvironmentAuditOverrides(t *testing.T) {
 	if cfg.Audit.Path != "audit/env-agent-trace.jsonl" {
 		t.Fatalf("audit path = %q", cfg.Audit.Path)
 	}
-	if cfg.Audit.MaxFileBytes != 2048 {
-		t.Fatalf("audit max file bytes = %d", cfg.Audit.MaxFileBytes)
+	if cfg.Audit.MaxFileBytes != 2097152 || cfg.Audit.File.MaxBytes != 2097152 {
+		t.Fatalf("audit max file bytes = %d/%d", cfg.Audit.MaxFileBytes, cfg.Audit.File.MaxBytes)
 	}
 }
 
@@ -1141,9 +1141,11 @@ func TestCheckReportDoesNotExposeAPIKey(t *testing.T) {
 		`"max_request_body_bytes":1048576`,
 		`"log_format":"text"`,
 		`"log_level":"info"`,
-		`"audit_enabled":false`,
+		`"audit_enabled":true`,
+		`"audit_mode":"summary"`,
+		`"audit_content_policy":"summary"`,
 		`"audit_path":"audit/agent-trace.jsonl"`,
-		`"audit_max_file_bytes":0`,
+		`"audit_max_file_bytes":10485760`,
 		`"rate_limit_requests_per_minute":120`,
 		`"rate_limit_requests_per_minute":60`,
 		`"provider_health_failure_threshold":2`,
@@ -1208,8 +1210,11 @@ func TestCheckReportDoesNotExposeAPIKey(t *testing.T) {
 	if report.LogFormat != "text" || report.LogLevel != "info" {
 		t.Fatalf("log summary = format %q level %q", report.LogFormat, report.LogLevel)
 	}
-	if report.AuditEnabled || report.AuditPath != "audit/agent-trace.jsonl" || report.AuditMaxFileBytes != 0 {
+	if !report.AuditEnabled || report.AuditPath != "audit/agent-trace.jsonl" || report.AuditMaxFileBytes != config.DefaultAuditFileMaxBytes {
 		t.Fatalf("audit summary = enabled %t path %q max file bytes %d", report.AuditEnabled, report.AuditPath, report.AuditMaxFileBytes)
+	}
+	if report.AuditMode != "summary" || report.AuditContentPolicy != "summary" {
+		t.Fatalf("audit mode summary = mode %q policy %q", report.AuditMode, report.AuditContentPolicy)
 	}
 	if report.RateLimitRequestsPerMinute != 120 {
 		t.Fatalf("rate limit summary = %d", report.RateLimitRequestsPerMinute)

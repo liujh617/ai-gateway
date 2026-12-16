@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:b3b776973dd41690d0331069db8d358073d94e936aea2debb6c4fb2c143e408e",
+  "claims": [
+    {
+      "id": "claim_7cf5b1c6128249078afe967f1130f285",
+      "statement": "当前 provider 类型包括 fake、openai-compatible、azure-openai 与 anthropic。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L125-L125",
+          "version": "repo-lines-v1:sha256:7c65332bc084aaf93be71c616637c173ad6838d8eb7dea0eda43150652f7286f:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M2NTMzMmJjMDg0YWFmOTNiZTcxYzYxNjYzN2MxNzNhZDY4MzhkOGViN2RlYTBlZGE0MzE1MDY1MmY3Mjg2ZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2M2NTMzMmJjMDg0YWFmOTNiZTcxYzYxNjYzN2MxNzNhZDY4MzhkOGViN2RlYTBlZGE0MzE1MDY1MmY3Mjg2ZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmQ5ZDBiNjc2YWQyMDc0ZDE2OTdlYTIzNmYyODdlODJlYThiZTI1Y2U4ZWRiNTVlNzAyYzEwNjhhMmI2OTIxMyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDNiM2YwYzFhZTE0NWVjZDUwZTNiNmJhODVlYjcwY2UwNjlkZTY5MzZhNmU3ZWVmMGVkYWViNTZiZjc4Y2QwZiJ9"
+        },
+        {
+          "resource": "repo://architecture/overview.md#L201-L205",
+          "version": "repo-lines-v1:sha256:cb37ed9e2624c894464cc5d46dd1c01f5d3c1dd670e63e7acdc37d8e57b613e5:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGFjYzU2NThhNTRiNjg0Y2M2NGFlNDg4ZGEyNTViNjYwNzllN2UxOWEwZjNlOTBlYWE2ODY4ZGY5MmM3N2ZkOSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDBmMWE3MTIwZWI4YzYyYWM4YWNjZDJhYmE3YmEyYWRhMmI4MGZhOWE4ODhiYTljMDU1Y2Y1N2I4YzY0YjBiMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2E4Yjg3ODVjOWMxNGZiYTYzNTg0MDc0MTcxYTlhNTExMDAyZjFkNmMzYzU4MTFjYjYzMGE1YzNhZjc1ZTY0OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTg2MDI0MzdhNzQzNTU1NzFhNTFjMGY4NWM5MDJmOTY1NzMwOGE4YmI5ZmQ1MWEzY2M5ZjZiM2U4NmJmZGFhNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_fbb6fed7a6d04e7db6d67e2b60733cfe",
+      "statement": "Provider adapter 负责上游 API key、上游 HTTP 调用、请求响应转换、错误与超时处理，以及 request id 与 User-Agent/Accept 等稳定 header。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L176-L198",
+          "version": "repo-lines-v1:sha256:32fb38d96d86a1dd63a42a42502e4a0090a9772a014458b382387909a1c808ed:eyJzZWxlY3RlZExpbmVDb3VudCI6MjMsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImYzNmY2MTI0NWM0NTAxYzExZmRkOGI2MDlmOTNiNTQzMTcxNzhmNjQ5NWUyMWUxYzcxZjUxOTJkOGU2Y2Y0MWEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjdmZDI4ZGM1Y2QzYjQ2NjhiNDA1MDAyYzA1ODdkZjlkMjllYmI0NWE3NjE2MGNjZGY2YTg3ZTFjZGJkYmMzZGUifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_078936f467d04b5fb81f829810f8e5d6",
+      "statement": "Provider adapter 不负责 handler 逻辑、网关侧鉴权与审计写入。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:82693c88692360848da118c43754da8aa09a9945c640773bb29eeb27949c34ca"
+        },
+        {
+          "resource": "repo://architecture/overview.md#L199-L200",
+          "version": "repo-lines-v1:sha256:f16767bab7e9cbf6e7dcf891b9e36a50eef958ec728255f0a37368558837c47e:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmQwZTAzNDI1YWU0YTQ5MzQ4MjY1NTdkMmUyMzM1ZTc0NjYzMjNhNzdjOTY2ZGM2ZTljYjFiZGFmYTUwNjEzZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYTRmZTVlZTI0NGVhZTRiMDk3N2E4ZDViMDU1ZGQ3NDMzYWFjN2Y0YWZjNzM2NGU3YmUyYTQ1MTc1YTczYzQ4MSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDc5ZGU3ZjJhODg5ZjkwODM0YzM0YmY2NjZkNGFlYTM2YmJiYjgwMTg5NTc0ZGE3NzU2Y2M1YmRiN2U3ZTI0NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_12c679e7475b4b80ad8c901d59db773a",
+      "statement": "reasoning 请求经 wire codec、conversation IR、dialect registry 与 provider transport 的分层链路转换，DeepSeek 是首个已验证 dialect。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L3-L18",
+          "version": "repo-lines-v1:sha256:a148459a47ac979e483e803b15b4b9bdca073fcbf9ccab0bf630739c0d89cc0c:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjU2YmM3NzhjYTIyZGQ1ZmExY2Y0MGNkZmI1YzYxNjBmN2E2ZjAwZmVjYzQzY2NmZjk5NDdmOWMzZWNjNzU3OTkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjBmNGM3YzM0ODhkYzQ1OTNkNzkwZTc2YWJkZTU0NzFhN2I0Y2NmODJiMjQ1NjM1Y2VlNzlhYWYyY2Q2OGI4YTUiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjoyLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjI2YzA2YWQyNWRmOGFhYjY3YzY0YWViYzFjNGNjMmZjZDA2MmUwMzZlZjA1ZmI5MDNiMWNmZTM4MDRlYjgwOGYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwODEzNDkxZGVjYmYwMzM4NmY3ZTdmZTE1Yzg1NDA0N2RkZDEzODI2OWQ3YjA5OTZkMjRhYTM1YTEwYzBhNTAifQ"
+        },
+        {
+          "resource": "repo://docs/adr/0002-codex-reasoning-dialect-bridge.md",
+          "version": "repo-file-v1:sha256:26b6f7a5eaecc3cbe45a735c1f5a4d31fb664367496bb2536d250352480180fb"
+        }
+      ]
+    },
+    {
+      "id": "claim_58ee56c8262343959b1b6abd95ba8176",
+      "statement": "reasoning 加密信封位于 wire codec 与 conversation IR 边界，入站先解密、出站后加密，handler 不包含 provider 专属字段判断。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L16-L16",
+          "version": "repo-lines-v1:sha256:bdb59a1b4c4b5e367d5e5259be875b174405d9edbd53579a625044facef93a59:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRiNTlhMWI0YzRiNWUzNjdkNWU1MjU5YmU4NzViMTc0NDA1ZDllZGJkNTM1NzlhNjI1MDQ0ZmFjZWY5M2E1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRiNTlhMWI0YzRiNWUzNjdkNWU1MjU5YmU4NzViMTc0NDA1ZDllZGJkNTM1NzlhNjI1MDQ0ZmFjZWY5M2E1OSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2MTcxMTY0ZWYxZDBjOWJlOTA5Y2RhMTVhMzNkZDEyN2IyODQwMDZjNDY0M2EyOTY0NjI0OWI1MjM1OTBhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYTdjM2U1ZjIzMzZiZDFjNjViMGU4ZWY3OWFhNjc2NjFhNWNjMzcyYjBjODRiMzRkOTFhMmJlMjM2NDczYjYxOCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_506f8d0422dc40508c5dc2e90ae83032",
+      "statement": "带未完成 tool call 的 reasoning 携带 dialect/provider/upstream_model 绑定并做 route pinning，避免 replay 跨到语义不兼容的 fallback。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L18-L18",
+          "version": "repo-lines-v1:sha256:0f4c7c3488dc4593d790e76abde5471a7b4ccf82b245635cee79aaf2cd68b8a5:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGY0YzdjMzQ4OGRjNDU5M2Q3OTBlNzZhYmRlNTQ3MWE3YjRjY2Y4MmIyNDU2MzVjZWU3OWFhZjJjZDY4YjhhNSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGY0YzdjMzQ4OGRjNDU5M2Q3OTBlNzZhYmRlNTQ3MWE3YjRjY2Y4MmIyNDU2MzVjZWU3OWFhZjJjZDY4YjhhNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiY2E1MjBkZWY5M2NjNWY5MWE1ZDFiOTYxZjcwM2EzZTY1NDdhYjZhZWFmMjM3ODBmY2JjNTk2NjM0MmZmZTMxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjA4MTM0OTFkZWNiZjAzMzg2ZjdlN2ZlMTVjODU0MDQ3ZGRkMTM4MjY5ZDdiMDk5NmQyNGFhMzVhMTBjMGE1MCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ebe3eb7d7e3c4d0cb4a429f172ce7979",
+      "statement": "base_url 仅校验 scheme、host 与非 query/fragment，未拦截内网或云元数据地址，也无 DNS 后校验与重定向限制。",
+      "evidence": [
+        {
+          "resource": "repo://internal/upstreamurl/base_url.go",
+          "version": "repo-file-v1:sha256:ff8cb6de49078afddc83e08443af5c8dbef4b2160eb987d537ff2debb40fba90"
+        },
+        {
+          "resource": "repo://sop/security-review.md",
+          "version": "repo-file-v1:sha256:c9ec05e85360c0fab92d699152c1f37c2a9e9fc40683a9fe0de5f74326bee172"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

@@ -124,9 +124,9 @@ func (r *PIIAuditorRecorder) Record(ctx context.Context, event Event) {
 		if err != nil {
 			r.auditor.logger.Error("PII detection failed", "error", err)
 		} else if result.HasPII {
-			// 写入审计事件的PII检测结果
+			// 写入审计事件的PII检测结果（移除明文值，Q5）
 			eventCopy.PIIHasDetected = true
-			eventCopy.PIIMatches = result.Matches
+			eventCopy.PIIMatches = sanitizePIIMatches(result.Matches)
 			eventCopy.PIIAction = string(r.auditor.action)
 
 			// 记录PII检测日志

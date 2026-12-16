@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:4a25419f1b7d42e3f4e174cc956df9bb4da96447fe39e2f6a1c4d209353316f8",
+  "claims": [
+    {
+      "id": "claim_4a137eb8228f49fda67adf75de77c454",
+      "statement": "该仓库是一个基于 Go 的 OpenAI 兼容 API 代理，对外提供接近 OpenAI 的 HTTP 契约，对内连接一个或多个上游模型服务。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L32-L32",
+          "version": "repo-lines-v1:sha256:0db18abfbc74894ebbdbf80eab31780068e8d2856d5e5196ea255d8b0ccf07cf:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRiMThhYmZiYzc0ODk0ZWJiZGJmODBlYWIzMTc4MDA2OGU4ZDI4NTZkNWU1MTk2ZWEyNTVkOGIwY2NmMDdjZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGRiMThhYmZiYzc0ODk0ZWJiZGJmODBlYWIzMTc4MDA2OGU4ZDI4NTZkNWU1MTk2ZWEyNTVkOGIwY2NmMDdjZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMTY2ZDNlZTkwYWRlZjMxZjQ2Y2VjMWY3N2EwMWM4MmJmZjhjNjNmMDhhZGEyYjEyNTEwZjI0ODJlY2FlN2U3ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiY2M1MmZiOTdjOTIwOGRhODliYWM4MTRmNWZkMGZiMjAwZGIwMGQ0YmJhNDI2MDRiZjI1ODQ1YWVkNzM5NDhmYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_ddc3e03f4bb343d48e7ceea16c513cbf",
+      "statement": "设计目标包括让现有 OpenAI SDK 以最小改动接入、支持非流式与 SSE 流式、并隔离上游 provider 的鉴权与格式差异。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L34-L40",
+          "version": "repo-lines-v1:sha256:1f5d1ea4f6c389891a5f5fb1b9dcc6f3a3329e1b1f2292b41562bab67692edee:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZmYyYTYxNTNmYzBjMTczOTZjYzkzMDk1MGU3YjUwMDQzNWFjZGIxZWVkNTU5NDJlM2I5YzEzMjZjYmYyZDNmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWJkN2U4YzRiYmM0N2U3NTkyNWYyZjgyYmNiYTJhYjA0YjkwZWYwM2U5MjRlOWFhYzQ0ZTc1MGVjNzY1NjkyMCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYmQxNTk3Y2Q4YTgwOGQyOGFiYWIwMmIwYjVmNDQ0N2E5ZjVmOTE3MjA2MDA0MzdhN2RjOTM5ZDNhNmI2Y2I0YiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjIzMzkzMzkwNzY5Nzg1N2MyNTE1Y2MxYzZjM2FmNTljYTNlMTJjMTM4OTQzMzM0YjIyZDNiZjBmOWZhMWI3YyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_23c26ca9fb1d4aab8ae7f108b119ba01",
+      "statement": "无配置启动时使用 fake provider，监听 127.0.0.1:8080，测试 key 为 test-gateway-key，模型为 test-model。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L80-L80",
+          "version": "repo-lines-v1:sha256:7ba79a609cfe8c0cc9bb38310b92d51650f331a6f37766b85d3a8a9ab3692a78:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JhNzlhNjA5Y2ZlOGMwY2M5YmIzODMxMGI5MmQ1MTY1MGYzMzFhNmYzNzc2NmI4NWQzYThhOWFiMzY5MmE3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JhNzlhNjA5Y2ZlOGMwY2M5YmIzODMxMGI5MmQ1MTY1MGYzMzFhNmYzNzc2NmI4NWQzYThhOWFiMzY5MmE3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWMzYWY0NmQ2NzFhYTU2Mzg4Njk4ZTA3M2E0YmZkNzNiMjQ2NDk5MWU3NGVmMTVhNDE3YTE3MmI3MTkzOTMzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmM5MWIxZTMyZmNjYWZlZjZmMjAzNGFjMDdjMTJlZjIxY2M2NjI4Yjk3N2EzMjU5MTE2MTZiMmFjMjc5MzMxMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_80aa56b78ae847038889d528493f6f56",
+      "statement": "默认部署形态为单进程、单二进制，镜像基于 distroless 且以非 root 运行。",
+      "evidence": [
+        {
+          "resource": "repo://AGENTS.md",
+          "version": "repo-file-v1:sha256:82693c88692360848da118c43754da8aa09a9945c640773bb29eeb27949c34ca"
+        },
+        {
+          "resource": "repo://Dockerfile",
+          "version": "repo-file-v1:sha256:5d8099fd5a3f231ddbe68041a471036fd00e7e3cd8dd6e99831788dd068da222"
+        }
+      ]
+    },
+    {
+      "id": "claim_f6c3525cdf9f48619059ab471f917b4c",
+      "statement": "标准测试与验证环境为 WSL 中的 Ubuntu-24.04，完整验证入口是 make verify，发布自检是 make release-check。",
+      "evidence": [
+        {
+          "resource": "repo://Makefile",
+          "version": "repo-file-v1:sha256:6e1693ddd955ef24462202fa342fa55d54e48b0ca587d722d210ddc73762acac"
+        },
+        {
+          "resource": "repo://docs/testing-environment.md",
+          "version": "repo-file-v1:sha256:0fbe0fe9a10e24650a2d9c7e182ea98076387934735c966b9a9520971f29f968"
+        }
+      ]
+    },
+    {
+      "id": "claim_903cb0cc55ab41699a6a62a3df88a3d5",
+      "statement": "Codex 使用 /v1/responses 的 reasoning 以 AES-256-GCM 加密 envelope 返回，并可在共享配置的网关实例之间继续。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L3-L5",
+          "version": "repo-lines-v1:sha256:143128935275c0b11ef976dabb3378741665c293658640d21c8d79b9d93de3ab:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjAzMDQzNjZiMmU5YzQ2YmU1N2M1NWNlM2E2YjlmMGRlYmE5OWE2NGVkNzFlNzc5YjMyYmE3MzU3NmU3NzJhMyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZWQ5ODA1OTk1OGQwN2E4NzVmNmQxMmEwMTJmMDM4M2U3NGFmODllNDI4ODIxMDVkZjM3YzlkMjMzY2Q0MWZlYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjIsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjFkM2FjZmZmNGQwMmVjOThhOTgzZmVjYThjY2FiZjJmNDY0MTk2NTAxNjcxYjQ3MmRkMTc0MjdmYWMwN2MxYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNWVlOGI3MGMzNGM1OWMwM2NjY2YwNzU0MDFiN2ZlYzk0NDkyMjk0YTNmNjgwNDFjZjA0MDE4Mzk3NWUxOGI2MyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a5489c1da1a54abc87663542347f2472",
+      "statement": "网关支持按 client 的模型白名单与限流，以及按 end-user 的额外配额。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L124-L124",
+          "version": "repo-lines-v1:sha256:1d988798fceae1f30f14d4d56c64a7da2ec50e99e4250f256b94949f0bc4694d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ5ODg3OThmY2VhZTFmMzBmMTRkNGQ1NmM2NGE3ZGEyZWM1MGU5OWU0MjUwZjI1NmI5NDk0OWYwYmM0Njk0ZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQ5ODg3OThmY2VhZTFmMzBmMTRkNGQ1NmM2NGE3ZGEyZWM1MGU5OWU0MjUwZjI1NmI5NDk0OWYwYmM0Njk0ZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNDRjNTIzODIyZjg2MTk1YTRiZmU5ZGRjNzFhNzVhMzY5NDdkMDQ0ZTFiMDZlMmIwMzJlZTA3ODc1MWMzMDMwMSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjc0MTMyM2YyMWYyOTgxZGExNGE0ZTFkYWYxMTMyOGU4ZTg1MzNkNjlhOTU4ODJkZDA5ZmY1Mzc5OGQ4NzRkYyJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

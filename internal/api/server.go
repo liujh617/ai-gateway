@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"open-ai-gateway/internal/audit"
@@ -35,11 +36,18 @@ type Server struct {
 	clientModels          map[string]map[string]bool
 	maxBodyBytes          int64
 	audit                 audit.Recorder
+	auditMode             string
+	auditContentPolicy    string
+	auditPrefixMaxBytes   int
 	recordStreamChunks    bool
 	piiDetector           audit.Detector
 	piiAction             audit.PIIDetectionAction
 	contentSafetyDetector audit.ContentSafetyDetector
 	contentSafetyAction   audit.ContentSafetyAction
+	intentClassifier      audit.IntentClassifier
+	intentPolicy          audit.IntentPolicy
+	intentMode            audit.IntentMode
+	intentFailOpen        bool
 	realtimeConfig        *wsproxy.Config
 	realtimeTokens        *realtoken.Store
 	realtimeClientQuotas  *wsproxy.ClientQuota
@@ -60,11 +68,18 @@ type Options struct {
 	ClientModels          map[string][]string
 	MaxBodyBytes          int64
 	Audit                 audit.Recorder
+	AuditMode             string
+	AuditContentPolicy    string
+	AuditPrefixMaxBytes   int
 	RecordStreamChunks    bool
 	PIIDetector           audit.Detector
 	PIIDetectionAction    audit.PIIDetectionAction
 	ContentSafetyDetector audit.ContentSafetyDetector
 	ContentSafetyAction   audit.ContentSafetyAction
+	IntentClassifier      audit.IntentClassifier
+	IntentPolicy          audit.IntentPolicy
+	IntentMode            audit.IntentMode
+	IntentFailOpen        bool
 	ResponseStore         *responsestore.Store
 	RealtimeConfig        *wsproxy.Config
 	Dialects              *providerdialect.Registry
@@ -96,6 +111,15 @@ func NewServer(modelRouter *router.ModelRouter, apiKey string, logger *slog.Logg
 	opts.Metrics.SetResponseStore(opts.ResponseStore)
 	if opts.Audit == nil {
 		opts.Audit = audit.NoopRecorder{}
+	}
+	if opts.AuditMode == "" {
+		opts.AuditMode = audit.DefaultMode
+	}
+	if opts.AuditContentPolicy == "" {
+		opts.AuditContentPolicy = audit.DefaultContentPolicy
+	}
+	if opts.AuditPrefixMaxBytes == 0 {
+		opts.AuditPrefixMaxBytes = audit.DefaultPrefixMaxBytes
 	}
 	if opts.Dialects == nil {
 		opts.Dialects = providerdialect.NewRegistry()
@@ -131,11 +155,18 @@ func NewServer(modelRouter *router.ModelRouter, apiKey string, logger *slog.Logg
 		clientModels:          copyClientModels(opts.ClientModels),
 		maxBodyBytes:          opts.MaxBodyBytes,
 		audit:                 opts.Audit,
+		auditMode:             opts.AuditMode,
+		auditContentPolicy:    opts.AuditContentPolicy,
+		auditPrefixMaxBytes:   opts.AuditPrefixMaxBytes,
 		recordStreamChunks:    opts.RecordStreamChunks,
 		piiDetector:           opts.PIIDetector,
 		piiAction:             opts.PIIDetectionAction,
 		contentSafetyDetector: opts.ContentSafetyDetector,
 		contentSafetyAction:   opts.ContentSafetyAction,
+		intentClassifier:      opts.IntentClassifier,
+		intentPolicy:          opts.IntentPolicy,
+		intentMode:            opts.IntentMode,
+		intentFailOpen:        opts.IntentFailOpen,
 		realtimeConfig:        opts.RealtimeConfig,
 		realtimeTokens:        realtoken.NewStore(),
 		responseStore:         opts.ResponseStore,
@@ -256,7 +287,36 @@ func (s *Server) writeAuditedError(w http.ResponseWriter, r *http.Request, path 
 	event := s.auditBaseEvent(r, audit.EventError, path, externalModel)
 	event.Status = err.Status
 	event.Body = rawBody(compat.ErrorResponseFor(err))
-	s.audit.Record(r.Context(), event)
+	s.recordAudit(r.Context(), event)
+}
+
+// recordAudit 在交给 Recorder 之前完成模式裁剪、脱敏与摘要，
+// 保证 handler 不会把原始 Body 透传到持久层；JSONLRecorder 仍会再执行一次
+// 同样的管线作为防御纵深。
+func (s *Server) recordAudit(ctx context.Context, event audit.Event) {
+	opts := audit.PrepareOptions{
+		Mode:                  s.auditMode,
+		ContentPolicy:         s.auditContentPolicy,
+		PrefixMaxBytes:        s.auditPrefixMaxBytes,
+		Detector:              s.piiDetector,
+		PIIAction:             s.piiAction,
+		ContentSafetyDetector: s.contentSafetyDetector,
+		ContentSafetyAction:   s.contentSafetyAction,
+	}
+	if !audit.PrepareEvent(ctx, &event, opts) {
+		return
+	}
+	s.audit.Record(ctx, event)
+}
+
+// recordStreamAbort 记录 SSE 断连/失败时的最终审计事件（不缓存响应正文）。
+func (s *Server) recordStreamAbort(r *http.Request, path, externalModel, providerName, upstreamModel, reason string, agg *audit.StreamAggregator) {
+	event := s.auditBaseEvent(r, audit.EventError, path, externalModel)
+	event.Provider = providerName
+	event.UpstreamModel = upstreamModel
+	event.Error = reason
+	agg.Apply(&event)
+	s.recordAudit(r.Context(), event)
 }
 
 func (s *Server) auditBaseEvent(r *http.Request, event string, path string, externalModel string) audit.Event {
@@ -267,6 +327,9 @@ func (s *Server) auditBaseEvent(r *http.Request, event string, path string, exte
 		Path:          path,
 		Client:        clientFromContext(r.Context()),
 		ExternalModel: externalModel,
+	}
+	if detection, ok := audit.IntentDetectionFromContext(r.Context()); ok {
+		ev.IntentDetection = &detection
 	}
 	if started := requestctx.StartedAt(r.Context()); !started.IsZero() {
 		ev.DurationMS = time.Since(started).Milliseconds()
@@ -296,6 +359,138 @@ func (s *Server) gateRejections(ctx context.Context, body []byte) string {
 	if s.contentSafetyDetector != nil && s.contentSafetyAction == audit.ContentSafetyActionReject {
 		if result, err := s.contentSafetyDetector.Detect(ctx, string(body)); err == nil && result.HasViolation {
 			return fmt.Sprintf("content safety violation detected in request (%d matches)", result.TotalCount)
+		}
+	}
+	return ""
+}
+
+func (s *Server) checkIntent(w http.ResponseWriter, r *http.Request, text string) (*http.Request, bool) {
+	if s.intentClassifier == nil || s.intentPolicy == nil || s.intentMode == audit.IntentModeOff {
+		return r, true
+	}
+	if strings.TrimSpace(text) == "" {
+		return r, true
+	}
+	started := time.Now()
+	classification, err := s.intentClassifier.Classify(r.Context(), text)
+	if s.metrics != nil {
+		s.metrics.ObserveIntentInference(time.Since(started))
+	}
+	if err != nil {
+		if s.metrics != nil {
+			s.metrics.ObserveIntentFailure(intentFailureReason(err))
+		}
+		if s.intentFailOpen {
+			return r, true
+		}
+		middleware.SetLogError(r.Context(), "server_error", nil)
+		s.WriteError(w, compat.ServerError(http.StatusServiceUnavailable, "intent classifier unavailable"))
+		return r, false
+	}
+	decision := s.intentPolicy.Decide(classification)
+	if s.metrics != nil {
+		s.metrics.ObserveIntentClassification(classification.Label, string(decision.Action))
+	}
+	detection := audit.IntentDetection{
+		LabelID:    classification.LabelID,
+		Label:      classification.Label,
+		Confidence: classification.Confidence,
+		Action:     string(decision.Action),
+	}
+	r = r.WithContext(audit.WithIntentDetection(r.Context(), detection))
+	if s.intentMode != audit.IntentModeEnforce {
+		return r, true
+	}
+	if decision.Action == audit.IntentActionBlock || decision.Action == audit.IntentActionReview {
+		middleware.SetLogError(r.Context(), "invalid_request_error", nil)
+		s.WriteError(w, compat.NewError(http.StatusForbidden, "invalid_request_error", "request blocked by safety policy", nil))
+		return r, false
+	}
+	return r, true
+}
+
+func intentFailureReason(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case strings.Contains(err.Error(), "context deadline exceeded"):
+		return "timeout"
+	case strings.Contains(err.Error(), "status"):
+		return "http_error"
+	case strings.Contains(err.Error(), "unmarshal"), strings.Contains(err.Error(), "invalid character"), strings.Contains(err.Error(), "empty label"):
+		return "decode_error"
+	default:
+		return "request_error"
+	}
+}
+
+func intentTextFromChatMessages(messages []compat.ChatMessage) string {
+	parts := make([]string, 0, len(messages))
+	for _, message := range messages {
+		if message.Role != "user" {
+			continue
+		}
+		if text := textFromRawMessage(message.Content); text != "" {
+			parts = append(parts, text)
+		}
+	}
+	return strings.TrimSpace(strings.Join(parts, "\n"))
+}
+
+func intentTextFromRawInput(raw json.RawMessage) string {
+	return textFromRawMessage(raw)
+}
+
+func intentTextFromResponses(raw json.RawMessage) string {
+	return textFromRawMessage(raw)
+}
+
+func textFromRawMessage(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return ""
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return strings.TrimSpace(text)
+	}
+	var texts []string
+	if json.Unmarshal(raw, &texts) == nil {
+		for i := range texts {
+			texts[i] = strings.TrimSpace(texts[i])
+		}
+		return strings.TrimSpace(strings.Join(texts, "\n"))
+	}
+	var parts []struct {
+		Type    string          `json:"type"`
+		Text    string          `json:"text"`
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(raw, &parts) == nil {
+		collected := make([]string, 0, len(parts))
+		for _, part := range parts {
+			switch {
+			case strings.TrimSpace(part.Text) != "":
+				collected = append(collected, strings.TrimSpace(part.Text))
+			case len(part.Content) > 0:
+				if nested := textFromRawMessage(part.Content); nested != "" {
+					collected = append(collected, nested)
+				}
+			}
+		}
+		return strings.TrimSpace(strings.Join(collected, "\n"))
+	}
+	var object struct {
+		Type    string          `json:"type"`
+		Text    string          `json:"text"`
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(raw, &object) == nil {
+		if strings.TrimSpace(object.Text) != "" {
+			return strings.TrimSpace(object.Text)
+		}
+		if len(object.Content) > 0 {
+			return textFromRawMessage(object.Content)
 		}
 	}
 	return ""

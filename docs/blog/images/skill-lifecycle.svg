@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 360">
+  <defs>
+    <filter id="shadow"><feDropShadow dx="0" dy="3" stdDeviation="5" flood-opacity="0.1"/></filter>
+    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#667eea"/><stop offset="100%" stop-color="#764ba2"/></linearGradient>
+    <linearGradient id="ref" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f093fb"/><stop offset="100%" stop-color="#f5576c"/></linearGradient>
+    <linearGradient id="cor" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fa709a"/><stop offset="100%" stop-color="#fee140"/></linearGradient>
+  </defs>
+
+  <rect width="680" height="360" rx="12" fill="#f8f9fc"/>
+
+  <text x="340" y="36" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="18" font-weight="bold">Skill 生命周期：「沉淀→反思→修复」闭环</text>
+  <text x="340" y="56" text-anchor="middle" fill="#8892b0" font-family="sans-serif" font-size="12">Agent 被训练成自动维护技能库的"自主学习者"</text>
+
+  <!-- Three Nodes in a cycle -->
+  <!-- Accumulate -->
+  <rect x="50" y="90" width="180" height="100" rx="12" fill="white" stroke="#667eea" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="50" y="90" width="180" height="32" rx="12" fill="url(#accGrad)"/>
+  <rect x="50" y="110" width="180" height="12" fill="url(#accGrad)"/>
+  <text x="140" y="112" text-anchor="middle" fill="white" font-family="sans-serif" font-size="14" font-weight="bold">📝 沉淀 Accumulate</text>
+  <text x="140" y="148" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">完成 8+ 工具调用的</text>
+  <text x="140" y="166" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">复杂任务后 → 必须</text>
+  <text x="140" y="184" text-anchor="middle" fill="#e94560" font-family="sans-serif" font-size="11" font-weight="bold">立即保存为 Skill</text>
+
+  <!-- Reflect -->
+  <rect x="250" y="90" width="180" height="100" rx="12" fill="white" stroke="#f5576c" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="250" y="90" width="180" height="32" rx="12" fill="url(#refGrad)"/>
+  <rect x="250" y="110" width="180" height="12" fill="url(#refGrad)"/>
+  <text x="340" y="112" text-anchor="middle" fill="white" font-family="sans-serif" font-size="14" font-weight="bold">🔍 反思 Reflect</text>
+  <text x="340" y="148" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">每次调用 Skill 后 →</text>
+  <text x="340" y="166" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">是否过时/错误/遗漏？</text>
+  <text x="340" y="184" text-anchor="middle" fill="#e94560" font-family="sans-serif" font-size="11" font-weight="bold">最终回复前必须回答</text>
+
+  <!-- Correct -->
+  <rect x="450" y="90" width="180" height="100" rx="12" fill="white" stroke="#fa709a" stroke-width="2" filter="url(#shadow)"/>
+  <rect x="450" y="90" width="180" height="32" rx="12" fill="url(#corGrad)"/>
+  <rect x="450" y="110" width="180" height="12" fill="url(#corGrad)"/>
+  <text x="540" y="112" text-anchor="middle" fill="white" font-family="sans-serif" font-size="14" font-weight="bold">🔧 修复 Correct</text>
+  <text x="540" y="148" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">发现问题 → 立即修改</text>
+  <text x="540" y="166" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="11">不问你、不延迟、</text>
+  <text x="540" y="184" text-anchor="middle" fill="#e94560" font-family="sans-serif" font-size="11" font-weight="bold">直接改</text>
+
+  <!-- Arrows -->
+  <path d="M230 140 L240 140" stroke="#667eea" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <path d="M430 140 L440 140" stroke="#f5576c" stroke-width="2" marker-end="url(#arrowRed)"/>
+  <path d="M540 190 Q540 230 340 230 Q140 230 140 190" stroke="#fa709a" stroke-width="2" fill="none" marker-end="url(#arrowPink)"/>
+
+  <defs>
+    <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#667eea"/>
+    </marker>
+    <marker id="arrowRed" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#f5576c"/>
+    </marker>
+    <marker id="arrowPink" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#fa709a"/>
+    </marker>
+  </defs>
+
+  <!-- Bottom: Trigger condition -->
+  <rect x="30" y="260" width="620" height="80" rx="8" fill="white" stroke="#e8ecf1" stroke-width="1" filter="url(#shadow)"/>
+  <text x="340" y="286" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="13" font-weight="bold">触发条件：系统提示词中的硬性指令</text>
+  <text x="340" y="310" text-anchor="middle" fill="#5a6a8a" font-family="monospace" font-size="10">"MUST save the approach as a skill" · "MUST check if skill is outdated" · "NEVER ask the user, NEVER defer"</text>
+  <text x="340" y="330" text-anchor="middle" fill="#8892b0" font-family="sans-serif" font-size="10">⚠ 但注意：这些都是软约束——模型可以（也确实会）忽略</text>
+</svg>

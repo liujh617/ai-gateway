@@ -29,6 +29,10 @@ func (s *Server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 	if !s.checkUserRateLimit(w, r, req.User) {
 		return
 	}
+	var ok bool
+	if r, ok = s.checkIntent(w, r, intentTextFromRawInput(req.Prompt)); !ok {
+		return
+	}
 	if validationErr := req.Validate(); validationErr != nil {
 		s.writeAuditedError(w, r, routes.CompletionsPath, req.Model, validationErr)
 		return
@@ -45,14 +49,15 @@ func (s *Server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	externalModel := req.Model
-	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.CompletionsPath, externalModel)
-	requestEvent.Body = rawBody(req)
-	s.audit.Record(r.Context(), requestEvent)
-	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+	requestBody := rawBody(req)
+	if msg := s.gateRejections(r.Context(), requestBody); msg != "" {
 		middleware.SetLogRoute(r.Context(), externalModel, "", "")
 		s.writeAuditedError(w, r, routes.CompletionsPath, externalModel, compat.InvalidRequest(msg, ""))
 		return
 	}
+	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.CompletionsPath, externalModel)
+	requestEvent.Body = requestBody
+	s.recordAudit(r.Context(), requestEvent)
 	if req.Stream {
 		s.streamCompletion(w, r, route, externalModel, req)
 		return
@@ -70,7 +75,7 @@ func (s *Server) handleCompletions(w http.ResponseWriter, r *http.Request) {
 	responseEvent.UpstreamModel = upstreamModel
 	responseEvent.Status = http.StatusOK
 	responseEvent.Body = rawBody(resp)
-	s.audit.Record(r.Context(), responseEvent)
+	s.recordAudit(r.Context(), responseEvent)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
 }
@@ -107,6 +112,7 @@ func (s *Server) streamCompletion(w http.ResponseWriter, r *http.Request, route 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
+	agg := audit.NewStreamAggregator()
 	for {
 		chunk, nextErr := stream.Next(ctx)
 		if nextErr != nil {
@@ -115,14 +121,16 @@ func (s *Server) streamCompletion(w http.ResponseWriter, r *http.Request, route 
 				flusher.Flush()
 				doneEvent := s.auditBaseEvent(r, audit.EventStreamDone, routes.CompletionsPath, externalModel)
 				doneEvent.Provider, doneEvent.UpstreamModel, doneEvent.Status = providerName, upstreamModel, http.StatusOK
-				s.audit.Record(r.Context(), doneEvent)
+				agg.Apply(&doneEvent)
+				s.recordAudit(r.Context(), doneEvent)
 				return
 			}
 			if errors.Is(nextErr, context.Canceled) {
 				errorEvent := s.auditBaseEvent(r, audit.EventError, routes.CompletionsPath, externalModel)
 				errorEvent.Provider, errorEvent.UpstreamModel = providerName, upstreamModel
 				errorEvent.Error = "context_canceled"
-				s.audit.Record(r.Context(), errorEvent)
+				agg.Apply(&errorEvent)
+				s.recordAudit(r.Context(), errorEvent)
 				return
 			}
 			if errors.Is(nextErr, context.DeadlineExceeded) {
@@ -131,7 +139,8 @@ func (s *Server) streamCompletion(w http.ResponseWriter, r *http.Request, route 
 				errorEvent := s.auditBaseEvent(r, audit.EventError, routes.CompletionsPath, externalModel)
 				errorEvent.Provider, errorEvent.UpstreamModel = providerName, upstreamModel
 				errorEvent.Error = "context_deadline_exceeded"
-				s.audit.Record(r.Context(), errorEvent)
+				agg.Apply(&errorEvent)
+				s.recordAudit(r.Context(), errorEvent)
 				return
 			}
 			if canFallbackProviderError(nextErr) {
@@ -142,20 +151,19 @@ func (s *Server) streamCompletion(w http.ResponseWriter, r *http.Request, route 
 			errorEvent := s.auditBaseEvent(r, audit.EventError, routes.CompletionsPath, externalModel)
 			errorEvent.Provider, errorEvent.UpstreamModel = providerName, upstreamModel
 			errorEvent.Error = "stream_error"
-			s.audit.Record(r.Context(), errorEvent)
+			agg.Apply(&errorEvent)
+			s.recordAudit(r.Context(), errorEvent)
 			return
 		}
 		chunk.Model = externalModel
 		s.observeUsage(routes.CompletionsPath, externalModel, providerName, clientFromContext(r.Context()), chunk.Usage, pricing)
-		chunkEvent := s.auditBaseEvent(r, audit.EventStreamChunk, routes.CompletionsPath, externalModel)
-		chunkEvent.Provider, chunkEvent.UpstreamModel = providerName, upstreamModel
-		chunkEvent.Status = http.StatusOK
-		chunkEvent.Body = rawBody(chunk)
-		if s.recordStreamChunks {
-			s.audit.Record(r.Context(), chunkEvent)
+		if chunk.Usage != nil {
+			agg.AddUsage(chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens, chunk.Usage.TotalTokens)
 		}
+		agg.AddChunk(len(rawBody(chunk)))
 		if err := writeSSE(w, chunk); err != nil {
 			s.logger.Debug("failed to write stream chunk", "error", err)
+			s.recordStreamAbort(r, routes.CompletionsPath, externalModel, providerName, upstreamModel, "client_disconnect", agg)
 			return
 		}
 		flusher.Flush()

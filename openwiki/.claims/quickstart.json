@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:0f722279203cde156fd9cb22e8c19cb94d70a671976079a7b5272faae3b9635e",
+  "claims": [
+    {
+      "id": "claim_a46cb96ebaaf4e3497191727e9f35775",
+      "statement": "无配置启动时使用 fake provider，监听 127.0.0.1:8080，测试 key 为 test-gateway-key，测试模型为 test-model。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L80-L80",
+          "version": "repo-lines-v1:sha256:7ba79a609cfe8c0cc9bb38310b92d51650f331a6f37766b85d3a8a9ab3692a78:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JhNzlhNjA5Y2ZlOGMwY2M5YmIzODMxMGI5MmQ1MTY1MGYzMzFhNmYzNzc2NmI4NWQzYThhOWFiMzY5MmE3OCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2JhNzlhNjA5Y2ZlOGMwY2M5YmIzODMxMGI5MmQ1MTY1MGYzMzFhNmYzNzc2NmI4NWQzYThhOWFiMzY5MmE3OCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZWMzYWY0NmQ2NzFhYTU2Mzg4Njk4ZTA3M2E0YmZkNzNiMjQ2NDk5MWU3NGVmMTVhNDE3YTE3MmI3MTkzOTMzNCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMmM5MWIxZTMyZmNjYWZlZjZmMjAzNGFjMDdjMTJlZjIxY2M2NjI4Yjk3N2EzMjU5MTE2MTZiMmFjMjc5MzMxMSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c310b5f3f1bc480584ab3a25672fae54",
+      "statement": "标准验证环境是 WSL 中的 Ubuntu-24.04，所有构建与测试应在该环境执行。",
+      "evidence": [
+        {
+          "resource": "repo://docs/testing-environment.md#L15-L38",
+          "version": "repo-lines-v1:sha256:8f22ad0523d30ad412e91dddacb989b126e140bd81cd77242e5dfd38c6ef4b07:eyJzZWxlY3RlZExpbmVDb3VudCI6MjQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjVlMDFjY2NhMjU0OTQzYmI1MDQ5ZTVlZDM2NzY5YTJmMTliODA4ZDQxM2Y5NmE3MTA3OGQ4MDNmOTU0ZmZkOTAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6ImUxZDkxYzEzYzczYzYzMjJkNmU0Mjk1YTgzNDA0MTlhM2IwZDU1MTI0NGIxMjIwZmU3ZTI1MzAzZjliNTNjYTciLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImRhZTNlZmMwZGFjNzI3YjhjMzIwZjU3N2EzY2NmYTc4ZTA0N2E3NzA3MmRiZDI1Y2ZjMTI4YWY5NDc0MGM2YWUiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjIwNTZjZGNmYmVlY2NlN2JmYTM2YmNkNzljY2E5MjUzOWUyOTg4Y2UyYzNhMDAzOTk1OGNlOTVjMmYyMTM2MmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c37a09c7ebd424b8de64091fdd72df9",
+      "statement": "make verify 依次执行行尾检查、gofmt、go test、race 与 go vet。",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L30-L30",
+          "version": "repo-lines-v1:sha256:c20b51d75f963aec4cce7ebef2e3389059f0e94886ecf25263f29b327a11f6f6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIwYjUxZDc1Zjk2M2FlYzRjY2U3ZWJlZjJlMzM4OTA1OWYwZTk0ODg2ZWNmMjUyNjNmMjliMzI3YTExZjZmNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYzIwYjUxZDc1Zjk2M2FlYzRjY2U3ZWJlZjJlMzM4OTA1OWYwZTk0ODg2ZWNmMjUyNjNmMjliMzI3YTExZjZmNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzEwOWVkODdjZWYyNTNlNGQ2MDk0ZDU0NDM3NTNkNWZjYjI4OTdiMmMwNDJkNjlhMjAwNzMwNzlkMDQ2Mzc1NCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMTJjYjNiMTI2ZjhhNTBjNzAxNTBkZmQ4N2Y2NzZhNDlhZjdkM2JlMDY0MWY0YWQ0OWU3ZTE3ZjQ5MzI0NDNlNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_c27b4f0736154725a85697eda8f0ef75",
+      "statement": "make check-config 校验默认运行配置，make check-config-examples 校验仓库示例配置可被加载。",
+      "evidence": [
+        {
+          "resource": "repo://Makefile#L38-L42",
+          "version": "repo-lines-v1:sha256:7d63d6d61733b3cf89c9fb8dc118e166355cc17453e8c63b67ee111e32e9546f:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMDFiYTQ3MTljODBiNmZlOTExYjA5MWE3YzA1MTI0YjY0ZWVlY2U5NjRlMDljMDU4ZWY4Zjk4MDVkYWNhNTQ2YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Y1MjJlY2Q2MDUyYTA2OGE5YWEyMWYxYjZhOTFhYjZkZDIzOGJlNjRkZjM3MjJjYTA3ZDYwZTI4NTZlOWRlNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZmQwYjhhMGZhNTYxMDIyYzNhMzJkOWQ0MzhkOWQ3MDBjNDcwZGMyMjg5YjMxYzlmNzczNjI5YzJhNzg2ODMwOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOGRmMTczYTdiN2NhNWM0Mzc2ZTM0YTNhNThmNDYxYTc1NjdmZTEwMDQ5ZTkzMzk4YWZjYzg0NTU4YjI2N2VhNCJ9"
+        },
+        {
+          "resource": "repo://docs/local-verification.md",
+          "version": "repo-file-v1:sha256:ab4270b73a0c7f8fe5dd573fa9bd625dcdfc2ef42ece492b111474bcde4ce391"
+        }
+      ]
+    },
+    {
+      "id": "claim_b5ff99c02457464aac041efd6883bc2f",
+      "statement": "未设置 GATEWAY_CONFIG 时网关会在当前目录自动加载 config.json，可能因缺少必需环境变量而拒绝启动。",
+      "evidence": [
+        {
+          "resource": "repo://internal/config/config.go#L322-L339",
+          "version": "repo-lines-v1:sha256:93a72cc64aea374cff7560d5143f8e7bf535eed73d9876937995730def45031b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTgsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE5YWQ5OGI1MDAzMTQzZGJjZTk4NGM4MjczNGJkOGJlOWYwZTEyOGRjYWQ4MTQzMDMxYWVhNTVhMmNjNDkwMzkiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImNkMTNmZTI1NmE3NDQ4Zjg2ZmYwYjI3YTIxZDY4ZmY4MTQ4MDg0Y2IzODA2NTU5MTYxMDAzMDU4MTA0YzhhZTEiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjcyYzgzZTBiMjhlZGI3OWI5MmFkZTg2ZmRlYzI2NGYxN2M5M2RiYWRhMmVlNDEwMzg5ZTYzMzdlZmNkMDM4MDYifQ"
+        },
+        {
+          "resource": "repo://knowledge/troubleshooting/2026-12-13-local-smoke-false-failure.md",
+          "version": "repo-file-v1:sha256:19c8760e0cf067113a0b3dbda6fd746e97504f312f4c14ee2ca5994d7dfb1bf8"
+        }
+      ]
+    },
+    {
+      "id": "claim_830ee322ced4470db43da4a90b71fce8",
+      "statement": "当 http_proxy 生效且 no_proxy 未包含 127.0.0.1 时，本机 curl 会经代理返回 503，看起来像服务故障。",
+      "evidence": [
+        {
+          "resource": "repo://knowledge/troubleshooting/2026-12-13-local-smoke-false-failure.md",
+          "version": "repo-file-v1:sha256:19c8760e0cf067113a0b3dbda6fd746e97504f312f4c14ee2ca5994d7dfb1bf8"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

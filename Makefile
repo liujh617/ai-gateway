@@ -8,7 +8,7 @@ COMMIT ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_TIME ?= $(shell date -u +%Y-%m-%dT%H:%M:%SZ)
 LDFLAGS := -X open-ai-gateway/internal/version.Version=$(VERSION) -X open-ai-gateway/internal/version.Commit=$(COMMIT) -X open-ai-gateway/internal/version.BuildTime=$(BUILD_TIME)
 
-.PHONY: fmt check-line-endings test-line-endings test race vet verify build run check-config check-config-examples smoke smoke-responses smoke-responses-tools smoke-responses-state smoke-rate-limit smoke-azure smoke-deepseek smoke-deepseek-skip release-check release-artifacts docker-build docker-smoke docker-run
+.PHONY: fmt fmt-check gate gates check-line-endings test-line-endings test race vet verify build run check-config check-config-examples smoke smoke-responses smoke-responses-tools smoke-responses-state smoke-rate-limit smoke-azure smoke-deepseek smoke-deepseek-skip release-check release-artifacts docker-build docker-smoke docker-run
 
 check-line-endings:
 	bash scripts/check-line-endings.sh
@@ -18,6 +18,21 @@ test-line-endings:
 
 fmt:
 	$(GO)fmt -w cmd internal
+
+fmt-check:
+	@out="$$(gofmt -l cmd internal)"; if [ -n "$$out" ]; then echo "unformatted files:"; echo "$$out"; exit 1; fi
+	@echo "gofmt: ok"
+
+# 质量门禁：make gate GATE=G1|G2|G3|G4 TASK=<id> [VERSION=<v>]
+gate:
+	@if [ -z "$(GATE)" ] || [ -z "$(TASK)" ]; then echo "usage: make gate GATE=G1|G2|G3|G4 TASK=<id> [VERSION=<v>]"; exit 2; fi
+	@bash scripts/gates/gate.sh $(GATE) $(TASK) $(VERSION)
+
+# 轻量门禁检查（不跑测试）
+gates:
+	@bash scripts/gates/check-fmt.sh
+	@bash scripts/gates/check-secret.sh
+	@bash scripts/gates/check-caps.sh
 
 test:
 	$(GO) test ./...

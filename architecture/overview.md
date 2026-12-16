@@ -80,6 +80,7 @@ Upstream Model Service
 - HTTP metrics。
 - 按 gateway client 做简单 in-memory 限流，并支持 per-client 覆盖。
 - 解析并校验 end-user 身份（`X-User-Id`），并按 `user:<client>/<user>` 桶做 per-end-user 限流。
+- 在 provider 调用前执行 sidecar 驱动的 intent detection，请求按 `audit` / `enforce` 模式映射为 allow / block / review。
 - 设置基础安全响应头。
 - 超时和 context 管理。
 - SIGINT/SIGTERM graceful shutdown。
@@ -114,6 +115,9 @@ Metrics endpoint:
 - `open_ai_gateway_tokens_total`
 - `open_ai_gateway_token_cost_usd_total`
 - `open_ai_gateway_rate_limit_rejections_total`
+- `open_ai_gateway_intent_classifications_total`
+- `open_ai_gateway_intent_failures_total`
+- `open_ai_gateway_intent_inference_duration_ms_total`
 - `open_ai_gateway_provider_circuit_open_total`
 - `open_ai_gateway_provider_fallbacks_total`
 - `open_ai_gateway_provider_health_status`
@@ -126,6 +130,7 @@ Metrics endpoint:
 - Token metrics use provider-reported `usage` only and are labeled by path, external model, provider, token type, and gateway client. Streaming chat completions record token metrics only when an upstream SSE chunk includes `usage`.
 - Cost metrics use provider-reported `usage` plus optional per-model or fallback pricing config, and are labeled by path, external model, provider, token type, and gateway client.
 - Rate limit rejection metrics count gateway-side rate limiter rejections and are labeled by normalized path and gateway client.
+- Intent metrics expose label/action counters、分类失败原因计数和累计推理时延，不记录原始文本或高基数标签。
 - Provider circuit open metrics count provider attempts skipped by the in-memory circuit breaker and are labeled by path, external model, provider, and gateway client.
 - Provider fallback metrics are labeled by path, external model, source provider, target provider, and gateway client.
 - Provider health metrics expose each provider's in-memory circuit breaker state.
@@ -207,6 +212,7 @@ Provider Adapter 不应直接依赖 HTTP handler。
 - 加载一个或多个网关 API key，支持非敏感 gateway client name。
 - 加载可选的 gateway client 模型白名单。
 - 加载全局限流、可选的 gateway client 限流覆盖，以及可选的 per-end-user 限流覆盖。
+- 加载可选的 `intent_detection` 配置，包括 sidecar endpoint、mode、fail-open 策略和 blocked labels。
 - 加载 provider 配置。
 - 加载模型映射。
 - 加载模型和 fallback 的可选 token pricing。

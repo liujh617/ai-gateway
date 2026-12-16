@@ -71,10 +71,10 @@ const Usage: React.FC = () => {
     }
   }
 
-  if (!data) return <div>Loading...</div>
-
   // 按客户端汇总 token 用量
+  // 注意：useMemo 必须在提前 return 之前调用，否则两次渲染的 hook 数量不一致，React 会直接抛错白屏。
   const clientSummary = useMemo(() => {
+    if (!data) return []
     const map = new Map<string, number>()
     for (const item of data.tokens) {
       map.set(item.client, (map.get(item.client) || 0) + item.tokens)
@@ -82,16 +82,19 @@ const Usage: React.FC = () => {
     return Array.from(map.entries())
       .map(([client, tokens]) => ({ client, tokens }))
       .sort((a, b) => b.tokens - a.tokens)
-  }, [data.tokens])
+  }, [data])
 
   // 按模型汇总成本
   const costData = useMemo(() => {
+    if (!data) return []
     const map = new Map<string, number>()
     for (const item of data.costs) {
       map.set(item.model, (map.get(item.model) || 0) + item.cost_usd)
     }
     return Array.from(map.entries()).map(([model, cost_usd]) => ({ model, cost_usd }))
-  }, [data.costs])
+  }, [data])
+
+  if (!data) return <div>Loading...</div>
 
   const tokenColumns: ColumnsType<TokenUsageItem> = [
     { title: '客户端', dataIndex: 'client', key: 'client', width: 140 },

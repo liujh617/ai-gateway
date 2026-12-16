@@ -37,6 +37,10 @@ func (s *Server) handleResponses(w http.ResponseWriter, r *http.Request) {
 	if !s.checkUserRateLimit(w, r, responseRequestUser(req)) {
 		return
 	}
+	var ok bool
+	if r, ok = s.checkIntent(w, r, intentTextFromResponses(req.Input)); !ok {
+		return
+	}
 	if !s.modelAllowedForRequest(r, req.Model) {
 		middleware.SetLogRoute(r.Context(), req.Model, "", "")
 		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.ModelNotFound(req.Model))
@@ -206,9 +210,10 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 	streamRequestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ResponsesPath, externalModel)
 	streamRequestEvent.PreviousResponseID = responseReq.PreviousResponseID
 	streamRequestEvent.Body = rawBody(responseReq)
-	s.audit.Record(r.Context(), streamRequestEvent)
+	s.recordAudit(r.Context(), streamRequestEvent)
 	responseID, messageID := responseIdentifier("resp"), responseIdentifier("msg")
 	created := time.Now()
+	agg := audit.NewStreamAggregator()
 	sequence := 0
 	text := ""
 	textStarted := false
@@ -222,15 +227,12 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 		fields["sequence_number"] = sequence
 		sequence++
 		if err := writeTypedSSE(w, eventType, fields); err != nil {
+			s.recordStreamAbort(r, routes.ResponsesPath, externalModel, providerName, upstreamModel, "client_disconnect", agg)
 			return false
 		}
-		chunkEvent := s.auditBaseEvent(r, audit.EventStreamChunk, routes.ResponsesPath, externalModel)
-		chunkEvent.Provider = providerName
-		chunkEvent.UpstreamModel = upstreamModel
-		chunkEvent.Status = http.StatusOK
-		chunkEvent.Body = rawBody(fields)
-		if s.recordStreamChunks {
-			s.audit.Record(r.Context(), chunkEvent)
+		agg.AddChunk(len(rawBody(fields)))
+		if eventType == "error" {
+			s.recordStreamAbort(r, routes.ResponsesPath, externalModel, providerName, upstreamModel, "stream_error", agg)
 		}
 		flusher.Flush()
 		return true
@@ -254,6 +256,10 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 			if errors.Is(nextErr, context.DeadlineExceeded) || canFallbackProviderError(nextErr) {
 				s.providerHealth.MarkFailure(providerName)
 				s.observeProviderHealth(providerName)
+			}
+			if errors.Is(nextErr, context.Canceled) {
+				s.recordStreamAbort(r, routes.ResponsesPath, externalModel, providerName, upstreamModel, "context_canceled", agg)
+				return
 			}
 			if !errors.Is(nextErr, context.Canceled) {
 				emit("error", map[string]any{"error": compat.ErrorResponseFor(providerError(nextErr)).Error})
@@ -357,7 +363,7 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 			s.logger.Warn("failed to encode completed response stream", "error", err)
 			storeErrEvent := s.auditBaseEvent(r, audit.EventError, routes.ResponsesPath, externalModel)
 			storeErrEvent.Error = "response_store_encode_failed"
-			s.audit.Record(r.Context(), storeErrEvent)
+			s.recordAudit(r.Context(), storeErrEvent)
 		} else {
 			assistant := streamAssistantMessage(text, textStarted, functionOrder)
 			transcript := append(append(append([]compat.ChatMessage(nil), history...), currentMessages...), assistant)
@@ -365,13 +371,17 @@ func (s *Server) streamResponse(w http.ResponseWriter, r *http.Request, route ro
 				s.logger.Warn("failed to store completed response stream", "error", err)
 				storeErrEvent := s.auditBaseEvent(r, audit.EventError, routes.ResponsesPath, externalModel)
 				storeErrEvent.Error = "response_store_put_failed"
-				s.audit.Record(r.Context(), storeErrEvent)
+				s.recordAudit(r.Context(), storeErrEvent)
 			}
 		}
 	}
 	doneEvent := s.auditBaseEvent(r, audit.EventStreamDone, routes.ResponsesPath, externalModel)
 	doneEvent.Provider, doneEvent.UpstreamModel, doneEvent.Status = providerName, upstreamModel, http.StatusOK
-	s.audit.Record(r.Context(), doneEvent)
+	if usage != nil {
+		agg.AddUsage(usage.PromptTokens, usage.CompletionTokens, usage.TotalTokens)
+	}
+	agg.Apply(&doneEvent)
+	s.recordAudit(r.Context(), doneEvent)
 }
 
 func streamAssistantMessage(text string, textStarted bool, functions []*responseFunctionStreamState) compat.ChatMessage {

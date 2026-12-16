@@ -107,7 +107,7 @@ func (s *Server) handleRealtime(w http.ResponseWriter, r *http.Request) {
 
 	connectEvent := s.auditBaseEvent(r, audit.EventRequest, routes.RealtimePath, model)
 	connectEvent.Event = "ws_connect"
-	s.audit.Record(r.Context(), connectEvent)
+	s.recordAudit(r.Context(), connectEvent)
 
 	ctx := r.Context()
 	obs := &wsproxy.ObserverCallbacks{
@@ -132,11 +132,11 @@ func (s *Server) handleRealtime(w http.ResponseWriter, r *http.Request) {
 	disconnectEvent := s.auditBaseEvent(r, audit.EventRequest, routes.RealtimePath, model)
 	disconnectEvent.Event = "ws_disconnect"
 	disconnectEvent.DurationMS = stats.Duration.Milliseconds()
-	s.audit.Record(r.Context(), disconnectEvent)
+	s.recordAudit(r.Context(), disconnectEvent)
 }
 
 func (s *Server) wsErrorEvent(r *http.Request, path, model, errorMsg string) {
-	s.audit.Record(r.Context(), audit.Event{
+	s.recordAudit(r.Context(), audit.Event{
 		Timestamp: time.Now().UTC(),
 		Event:     audit.EventError,
 		RequestID: requestctx.RequestID(r.Context()),

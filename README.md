@@ -155,6 +155,7 @@ wsl.exe -d Ubuntu-24.04 --cd /mnt/e/code/open-ai-gateway -- bash -lc "OPENAI_API
 - `audit.max_file_bytes`: 单个审计文件大小上限，默认 `0` 表示不轮转；超过后当前文件会轮转为 `<path>.1`。
 - `rate_limit.requests_per_minute`: 按 gateway client 的简单内存限流，`0` 表示关闭；`api_clients[].rate_limit.requests_per_minute` 可覆盖单个 client，显式 `0` 表示该 client 关闭限流。超限返回 `429 rate_limit_error`，并包含按当前窗口剩余秒数设置的 `Retry-After`。
 - `rate_limit.user_requests_per_minute`: 在同一 client 下按 end-user 的额外内存限流，`0` 表示默认关闭；`api_clients[].user_rate_limit.requests_per_minute` 可覆盖单个 client 的每用户配额，显式 `0` 表示该 client 关闭 user 级限流。end-user 身份优先取 `X-User-Id` 请求头（格式非法返回 `400`），缺失时回落到请求体 `user` 字段（规范化后使用）。
+- `intent_detection`: sidecar 驱动的 17 类安全意图识别与请求前安全路由；支持 `off` / `audit` / `enforce`、`fail_open`、`unknown_action` 和 `blocked_labels`。首版仅覆盖文本端点，并在审计事件中记录 `intent_detection` 摘要。sidecar 的启动与部署方式见 [Deployment](docs/deployment.md)。
 - `provider_health.failure_threshold`: provider 连续可 fallback 错误达到该次数后短暂熔断，默认 `2`。
 - `provider_health.cooldown_seconds`: provider 熔断后的冷却时间，默认 `30`。
 - `response_store`: `/v1/responses` 会话状态和完整 Response JSON 的进程内存储；默认 TTL 3600 秒、1000 条、单条 4 MiB、总计 64 MiB，任一限制为 `0` 时整体禁用。
@@ -204,7 +205,7 @@ curl -sS http://127.0.0.1:8080/healthz
 - 有 TTL 和容量上限的单进程 Responses store，同时保存 continuation transcript 和完整 Response JSON；重启后状态丢失
 - 单模型主 provider 配置和可选 fallback provider
 - Bearer token 鉴权
-- 基础日志、request id、HTTP metrics、provider-reported token metrics（含带 `usage` 的流式响应）、可选 token cost metrics、rate limit rejection metrics、provider circuit open metrics、provider fallback metrics、provider health metrics、response store metrics、provider circuit breaker、超时和错误响应
+- 基础日志、request id、HTTP metrics、provider-reported token metrics（含带 `usage` 的流式响应）、可选 token cost metrics、rate limit rejection metrics、intent classification metrics、provider circuit open metrics、provider fallback metrics、provider health metrics、response store metrics、provider circuit breaker、超时和错误响应
 
 不在第一阶段实现：
 
@@ -236,6 +237,27 @@ curl -sS http://127.0.0.1:8080/healthz
 └── tasks/
     └── 001-chat-completions.md
 ```
+
+## AI Coding 研发
+
+本项目使用 OpenCode V2 + DeepSeek 作为 AI 研发环境，规范与工具链都放在仓库内，不依赖对话记忆：
+
+- 工程约束：[AGENTS.md](AGENTS.md)
+- 研发 SOP：[sop/README.md](sop/README.md)
+- 质量门禁：[quality-gates/README.md](quality-gates/README.md)
+- 文档模板：[templates/](templates/)
+- 项目知识库：[knowledge/](knowledge/)
+
+OpenCode 快捷入口：`/feature`、`/diagnose`、`/design`、`/review`、`/security`、`/test`、`/benchmark`、`/release`、`/knowledge`、`/sop-review`、`/status`。
+
+门禁由脚本执行并产出可追溯证据，不接受手写结论：
+
+```bash
+make gate GATE=G2 TASK=<id>
+make gates
+```
+
+任务状态与断点记录在 `tasks/_state/`（不入库），中断后可用 `/status` 恢复。
 
 ## 兼容性原则
 

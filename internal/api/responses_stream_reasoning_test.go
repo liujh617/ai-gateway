@@ -56,8 +56,9 @@ func TestResponsesDeepSeekStreamSealsReasoningBeforeFunctionCall(t *testing.T) {
 	if strings.Contains(body, "private reasoning") {
 		t.Fatalf("raw reasoning leaked into SSE: %s", body)
 	}
-	if !strings.Contains(body, "data: [DONE]\n\n") {
-		t.Fatalf("missing stream sentinel: %s", body)
+	// Responses 协议以 response.completed 作为流终止信号，不使用 chat-completions 的 [DONE] 哨兵。
+	if strings.Contains(body, "[DONE]") {
+		t.Fatalf("Responses stream must not contain [DONE]: %s", body)
 	}
 	reasoningAdded := strings.Index(body, `"type":"reasoning"`)
 	messageAdded := strings.Index(body, `"type":"message"`)

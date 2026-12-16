@@ -1,0 +1,50 @@
+{
+  // open-ai-gateway 的 AI Native 研发配置。
+  // 机制依据 OpenCode V2（本机实测 v2.5.1）；字段以 https://opencode.ai/config.json 为准。
+  "$schema": "https://opencode.ai/config.json",
+
+  // 默认主调度 Agent，见 .opencode/agents/orchestrator.md
+  "default_agent": "orchestrator",
+  "model": "deepseek/deepseek-v4-pro",
+
+  // Agent 定义使用 .opencode/agents/*.md，命令使用 .opencode/commands/*.md，
+  // 技能使用 .opencode/skills/<id>/SKILL.md（单一事实来源，不双写 .agents/skills）。
+  // 一期不加载 Plugin：门禁由 permissions + scripts/gates + CI 三层强制。
+  "plugins": [],
+
+  // 并行任务使用独立 worktree，目录已被 .gitignore 忽略。
+  "worktree": {
+    "directory": ".worktrees"
+  },
+
+  // 权限基线：最后匹配的规则生效，因此先宽后严。
+  // 注意：不要写 {"*","*","allow"}——基础策略已允许全部，再追加会覆盖内置
+  // explore/plan 的 deny-all，使其失去只读保证。
+  // 目标是把“规矩写进代码”：推送、发布、改门禁、改真实配置都需要人工确认或直接拒绝。
+  "permissions": [
+    // 不允许 Agent 自行推送或改写远端
+    { "action": "shell", "resource": "git push", "effect": "deny" },
+    { "action": "shell", "resource": "git push *", "effect": "deny" },
+    { "action": "shell", "resource": "git remote *", "effect": "ask" },
+    { "action": "shell", "resource": "git tag *", "effect": "ask" },
+
+    // 提交、发布动作必须有人工授权节点
+    { "action": "shell", "resource": "git commit", "effect": "ask" },
+    { "action": "shell", "resource": "git commit *", "effect": "ask" },
+    { "action": "shell", "resource": "docker push *", "effect": "deny" },
+    { "action": "shell", "resource": "kubectl *", "effect": "ask" },
+
+    // SOP 宪法层：Agent 不得静默修改规范、门禁与项目配置来绕过检查
+    { "action": "edit", "resource": "AGENTS.md", "effect": "ask" },
+    { "action": "edit", "resource": "opencode.jsonc", "effect": "ask" },
+    { "action": "edit", "resource": "sop/*", "effect": "ask" },
+    { "action": "edit", "resource": "quality-gates/*", "effect": "ask" },
+    { "action": "edit", "resource": "scripts/gates/*", "effect": "ask" },
+
+    // 本地真实配置与审计产物：审计数据可能含请求正文，禁止读写落盘
+    { "action": "edit", "resource": "config.json", "effect": "ask" },
+    { "action": "read", "resource": "config.json", "effect": "ask" },
+    { "action": "edit", "resource": "audit/*", "effect": "deny" },
+    { "action": "read", "resource": "audit/*", "effect": "deny" }
+  ]
+}

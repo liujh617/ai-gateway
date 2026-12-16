@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 420" width="100%" role="img">
+  <title>Gateway Intercept Architecture for Skill Calls</title>
+  <desc>Gateway sits between Agent and LLM API, intercepting Skill tool calls for audit, content scanning, and policy enforcement.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: var(--font-sans, system-ui, sans-serif); }
+    .t { font-size: 14px; font-weight: 500; fill: var(--color-text-primary, #2C2C2A); }
+    .ts { font-size: 12px; font-weight: 400; fill: var(--color-text-secondary, #5F5E5A); }
+    .tm { font-size: 11px; font-weight: 400; fill: var(--color-text-tertiary, #888780); font-family: var(--font-mono, monospace); }
+  </style>
+
+  <!-- Agent Client -->
+  <rect x="40" y="50" width="160" height="60" rx="10" fill="#E6F1FB" stroke="#185FA5" stroke-width="0.5"/>
+  <text class="t" x="120" y="75" text-anchor="middle" fill="#185FA5">Agent Client</text>
+  <text class="ts" x="120" y="95" text-anchor="middle" fill="#185FA5">Skill tool call + args</text>
+
+  <!-- Arrow Agent -> Gateway -->
+  <line x1="200" y1="80" x2="270" y2="80" stroke="#185FA5" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- Gateway middle box -->
+  <rect x="275" y="30" width="230" height="340" rx="16" fill="#F1EFE8" stroke="#534AB7" stroke-width="0.5"/>
+  <text class="t" x="390" y="58" text-anchor="middle" fill="#534AB7">AI Gateway</text>
+
+  <!-- Gateway layers -->
+  <rect x="290" y="72" width="200" height="52" rx="8" fill="white" stroke="#534AB7" stroke-width="0.5"/>
+  <text class="t" x="390" y="92" text-anchor="middle" fill="#534AB7">Layer 1: Skill 识别</text>
+  <text class="ts" x="390" y="112" text-anchor="middle" fill="#534AB7">解析 tool_name = "Skill"</text>
+
+  <rect x="290" y="136" width="200" height="52" rx="8" fill="white" stroke="#534AB7" stroke-width="0.5"/>
+  <text class="t" x="390" y="156" text-anchor="middle" fill="#534AB7">Layer 2: 内容扫描</text>
+  <text class="ts" x="390" y="176" text-anchor="middle" fill="#534AB7">SKILL.md hash / 注入检测</text>
+
+  <rect x="290" y="200" width="200" height="52" rx="8" fill="white" stroke="#534AB7" stroke-width="0.5"/>
+  <text class="t" x="390" y="220" text-anchor="middle" fill="#534AB7">Layer 3: 策略决策</text>
+  <text class="ts" x="390" y="240" text-anchor="middle" fill="#534AB7">Allow / Block / Warn</text>
+
+  <rect x="290" y="264" width="200" height="52" rx="8" fill="white" stroke="#534AB7" stroke-width="0.5"/>
+  <text class="t" x="390" y="284" text-anchor="middle" fill="#534AB7">Layer 4: 审计日志</text>
+  <text class="ts" x="390" y="304" text-anchor="middle" fill="#534AB7">{skill, hash, timestamp, decision}</text>
+
+  <!-- Gateway decision -->
+  <rect x="300" y="330" width="80" height="24" rx="6" fill="#639922"/>
+  <text class="ts" x="340" y="346" text-anchor="middle" fill="white">PASS</text>
+  <rect x="400" y="330" width="80" height="24" rx="6" fill="#E24B4A"/>
+  <text class="ts" x="440" y="346" text-anchor="middle" fill="white">BLOCK</text>
+
+  <!-- Arrow Gateway -> LLM -->
+  <line x1="505" y1="80" x2="570" y2="80" stroke="#534AB7" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+  <!-- LLM upstream -->
+  <rect x="575" y="50" width="80" height="60" rx="10" fill="#EAECEE" stroke="#5F5E5A" stroke-width="0.5"/>
+  <text class="t" x="615" y="75" text-anchor="middle">LLM API</text>
+  <text class="ts" x="615" y="95" text-anchor="middle">Upstream</text>
+
+  <!-- Blocked path -->
+  <rect x="575" y="330" width="80" height="24" rx="6" fill="#E24B4A" opacity="0.2"/>
+  <text class="ts" x="615" y="346" text-anchor="middle" fill="#A32D2D">Blocked</text>
+
+  <!-- Block arrow -->
+  <line x1="480" y1="342" x2="570" y2="342" stroke="#E24B4A" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+  <!-- Side annotations -->
+  <text class="ts" x="40" y="140" fill="#185FA5">trace 事实:</text>
+  <text class="tm" x="40" y="158" fill="#888780">Skill 在 40 工具列表中</text>
+  <text class="tm" x="40" y="174" fill="#888780">但 17 次请求从未调用</text>
+  <text class="tm" x="40" y="190" fill="#888780">调用率 = 0%</text>
+
+  <text class="ts" x="40" y="230" fill="#534AB7">Gateway 价值:</text>
+  <text class="tm" x="40" y="248" fill="#888780">代码层拦截, 不依赖</text>
+  <text class="tm" x="40" y="264" fill="#888780">prompt 软约束</text>
+  <text class="tm" x="40" y="280" fill="#888780">即使模型忽略指令</text>
+  <text class="tm" x="40" y="296" fill="#888780">Gateway 仍然生效</text>
+
+  <text class="ts" x="40" y="340" fill="#A32D2D">审计记录示例:</text>
+  <text class="tm" x="40" y="358" fill="#888780">{"action":"skill_load",</text>
+  <text class="tm" x="40" y="374" fill="#888780"> "skill":"wechat-cover",</text>
+  <text class="tm" x="40" y="390" fill="#888780"> "hash":"a3f2b9c1...",</text>
+  <text class="tm" x="40" y="406" fill="#888780"> "decision":"BLOCK"}</text>
+</svg>

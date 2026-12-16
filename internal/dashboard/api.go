@@ -1,7 +1,9 @@
 package dashboard
 
 import (
+	"crypto/subtle"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -29,6 +31,9 @@ type Config struct {
 	EnableDecryption bool
 	Metrics          *gwmiddleware.Metrics
 	RateLimiter      *gwmiddleware.RateLimiter
+	// AuthTokens 保护 /api/v1/* 读取端；RequireAuth=true 时必须配置。
+	AuthTokens  []string
+	RequireAuth bool
 }
 
 // NewAPI creates a new dashboard API instance
@@ -66,7 +71,7 @@ func (a *API) Router() http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", "*")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Dashboard-Token")
 
 			if r.Method == "OPTIONS" {
 				w.WriteHeader(http.StatusOK)
@@ -77,8 +82,9 @@ func (a *API) Router() http.Handler {
 		})
 	})
 
-	// API routes
+	// API routes（/api/v1/* 读取端独立鉴权）
 	r.Route("/api/v1", func(r chi.Router) {
+		r.Use(a.apiAuthMiddleware)
 		a.apiV1 = r
 		// Status and Health
 		r.Get("/status", a.handleStatus)
@@ -104,8 +110,9 @@ func (a *API) Router() http.Handler {
 		r.Get("/alerts/stats", a.handleAlertsStats)
 	})
 
-	// Serve static files (will be implemented in integration phase)
-	// r.Get("/dashboard/*", serveStaticFiles)
+	// Serve static files for the web dashboard（构建产物由 go:embed 嵌入）
+	r.Get("/dashboard", http.RedirectHandler("/dashboard/", http.StatusMovedPermanently).ServeHTTP)
+	r.Get("/dashboard/*", a.staticHandler().ServeHTTP)
 
 	a.mux = r
 	return r
@@ -328,4 +335,49 @@ func (a *API) handleAlertsStats(w http.ResponseWriter, r *http.Request) {
 	}
 
 	writeJSON(w, http.StatusOK, stats)
+}
+
+// apiAuthMiddleware 保护 /api/v1/*。审计读取与配置接口不接受匿名访问。
+func (a *API) apiAuthMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodOptions {
+			next.ServeHTTP(w, r)
+			return
+		}
+		tokens := a.config.AuthTokens
+		if len(tokens) == 0 {
+			if a.config.RequireAuth {
+				writeError(w, http.StatusServiceUnavailable, "dashboard auth is not configured")
+				return
+			}
+			next.ServeHTTP(w, r)
+			return
+		}
+		candidate := dashboardToken(r)
+		if candidate == "" {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="dashboard"`)
+			writeError(w, http.StatusUnauthorized, "unauthorized")
+			return
+		}
+		for _, token := range tokens {
+			if token != "" && subtle.ConstantTimeCompare([]byte(candidate), []byte(token)) == 1 {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+		w.Header().Set("WWW-Authenticate", `Bearer realm="dashboard"`)
+		writeError(w, http.StatusUnauthorized, "unauthorized")
+	})
+}
+
+func dashboardToken(r *http.Request) string {
+	if header := strings.TrimSpace(r.Header.Get("Authorization")); header != "" {
+		if len(header) > 7 && strings.EqualFold(header[:7], "bearer ") {
+			return strings.TrimSpace(header[7:])
+		}
+	}
+	if token := strings.TrimSpace(r.Header.Get("X-Dashboard-Token")); token != "" {
+		return token
+	}
+	return strings.TrimSpace(r.URL.Query().Get("token"))
 }

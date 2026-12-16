@@ -108,6 +108,7 @@ X-Content-Type-Options: nosniff
 | 请求 JSON 无效 | `400` | `invalid_request_error` |
 | 缺少必填字段 | `400` | `invalid_request_error` |
 | `X-User-Id` 格式非法 | `400` | `invalid_request_error` |
+| 请求命中安全策略拒绝 | `403` | `invalid_request_error` |
 | Content-Type 不支持 | `415` | `invalid_request_error` |
 | 鉴权失败 | `401` | `authentication_error` |
 | 方法不支持 | `405` | `invalid_request_error` |
@@ -253,6 +254,9 @@ OpenAI-compatible provider 解析上游 JSON 响应时也要求响应体只包�
 - `open_ai_gateway_tokens_total`
 - `open_ai_gateway_token_cost_usd_total`
 - `open_ai_gateway_rate_limit_rejections_total`
+- `open_ai_gateway_intent_classifications_total`
+- `open_ai_gateway_intent_failures_total`
+- `open_ai_gateway_intent_inference_duration_ms_total`
 - `open_ai_gateway_provider_circuit_open_total`
 - `open_ai_gateway_provider_fallbacks_total`
 - `open_ai_gateway_provider_health_status`

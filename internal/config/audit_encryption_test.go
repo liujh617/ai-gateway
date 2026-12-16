@@ -88,7 +88,7 @@ func TestLoadConfigDefaultAuditEncryptionConfig(t *testing.T) {
 
 func TestEnvironmentAuditEncryptionEnabled(t *testing.T) {
 	t.Setenv("GATEWAY_AUDIT_ENCRYPTION_ENABLED", "true")
-	t.Setenv("GATEWAY_AUDIT_ENCRYPTION_KEY", "12345678901234567890123456789012") // 32字节
+	t.Setenv("GATEWAY_AUDIT_ENCRYPTION_KEY", "MTIzNDU2Nzg5MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTI=") // base64(32 bytes)
 
 	cfg, err := config.Load("")
 	if err != nil {

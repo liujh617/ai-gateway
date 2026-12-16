@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:d474a83877cb75873dfd700a4458ee5ef8541add274f0987b8cf1ab4e3361845",
+  "claims": [
+    {
+      "id": "claim_3ce3de46252441988b0334450188078a",
+      "statement": "请求沿 HTTP API、Middleware、Compat Mapper、Model Router、Provider Adapter 的固定分层向下传递，用内部统一模型隔离外部契约与上游差异。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L22-L51",
+          "version": "repo-lines-v1:sha256:cefdcf62526fd3b59e593b588bc1db4902d71745e7f415664a461555047d2f0d:eyJzZWxlY3RlZExpbmVDb3VudCI6MzAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImQyYjJlZjZlMjAyZWM4MmUzYzM0MmFhODE2YmY0YmM5ZTc0ZTczYWExOTU0N2NmODg5ZjljMTI5M2IwYmU1MmUiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIwODEzNDkxZGVjYmYwMzM4NmY3ZTdmZTE1Yzg1NDA0N2RkZDEzODI2OWQ3YjA5OTZkMjRhYTM1YTEwYzBhNTAiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImE3NDgxZWVjNTdhOTczYmM5OGFiMmVlZDE5ZjA0MzFjNDYyNDBlNDg5OTUyZTZmMzQyMjQyZDc4MTY3YjAzMDEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_f8cf7da32bf442ba9e984d03f15b6955",
+      "statement": "HTTP API 不负责 provider 选择与上游字段转换，Compat Mapper 是外部契约的主要守门员。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L146-L155",
+          "version": "repo-lines-v1:sha256:69a1027f3e94f438dbba191f24e69e2e5a8c09d813a003b9142eae6cf7fa82a3:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjYyMzg1ZDY1MjQyMWE0ZTg0ZTU5NjMxNmQ5MzFlMmU1ZTIyNTNlNDZlNTc3NGQ0YzI3YjJmMWUxMWU3M2RjZjEiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjIyNjJkOTY5NTk1Nzg5Yzk5NTkxMmJiNzI3ZTI0M2RkYjQyM2VlZDZlYTZiYjc3MGUzZjI4MWRlM2JmMjZmNzciLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjNjMzg0MDk1MzNmYjVmMTQ1M2E3ODMzMzA1MjczOTViNzA0OWM5YTBmMjViZjUxMDI5YjI3NGZkZGU2MTgyODEifQ"
+        },
+        {
+          "resource": "repo://architecture/overview.md#L53-L68",
+          "version": "repo-lines-v1:sha256:795143b6fc0dbe3e1b159248defd6ab8cbd1e99c363031bf6033c3cd2e44a938:eyJzZWxlY3RlZExpbmVDb3VudCI6MTYsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImNmODBhMzAxYjFhZmM1OTkwZWUyNDRlMjgyYjQ4NDk0YzQ0MDYzN2MyYzgyZTIwZTU3MGNjYTNhNmIyY2NjYzQiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjE3YWJmMWViZWU4NDg4NjE2Mjk1NGZiYmM1ZTk4NDE0Njk5ZDFhMWJjODg1ODczYmM0NDk0ODgwOTU1YWMxMDEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6IjkwMGYwYWNiNWNmNTk2N2I1YzlkZWFkNDQxYzg2ZjdlZDc3OWEzNGMyYmUyOTZiNWE4NGFiMmNiYmQyMGQ0MDkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImZhN2QwZjE4YWIxOWZiZDFjYzEzMDk5NWYzMWZkNmU2M2YwNTdkN2EwYzU3MzY1ZDcxNDM2YzRmNDU0MDYyOTEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e9dc2fa5ed4847f0b19de6f6f1a7adec",
+      "statement": "已知路由、公开访问属性与允许 method 集中维护在 internal/routes，并被鉴权、405 判断、Allow header、metrics 与日志 path 归一化复用。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L294-L297",
+          "version": "repo-lines-v1:sha256:89e153097b50a52efbdba9f931b8e41d32ee48cdd61b3b82ff1e377ab80283cc:eyJzZWxlY3RlZExpbmVDb3VudCI6NCwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2U1ZDgwMmNmNjRkNWQxMzUwM2NkZTk3ZDg4M2Q3NjRmNWZiODI4Y2M2MTM3OTgwNDg4YWZlYTdlZjdiYWJiYiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI5NmE4ZTRlZTE4ODM0ZmIyMDc2MjhkYmY2OGJjYzMyZDg1MDVmMDZlNmU5NzI4M2FiNjMwZWQwNjhlNGVmMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzNkM2ExZWVlM2RlMGQ4MDRmZjZkOWI0NDRlN2FiNzExZGNkZjczMzVmMzMwOGNiZmVjNmMyOWU4NmVlNGJmOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNjEwNzZkOGMzNGY1OWEzNzgzOTMzMTI4NWM3YzM2NjkwMzFkMmM0N2JiY2M1YmY0OTM2ZDJkMzYwOTlkNzE1OSJ9"
+        },
+        {
+          "resource": "repo://internal/routes/routes.go",
+          "version": "repo-file-v1:sha256:f655311a15eb36d9487fdc2da6d91ac8440135ea5ae0d8e82b742fce67945fbd"
+        }
+      ]
+    },
+    {
+      "id": "claim_cfe924c7a0d04143b66148b0ea1f6e73",
+      "statement": "流式请求使用独立 stream timeout，不能被普通 request timeout 截断；所有上游请求必须使用入站请求 context。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L297-L305",
+          "version": "repo-lines-v1:sha256:6a14a8dffaed485fbd7984bd13e3ea7dfc59d5adee8cc3cbbbc6596baca137ea:eyJzZWxlY3RlZExpbmVDb3VudCI6OSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI5NmE4ZTRlZTE4ODM0ZmIyMDc2MjhkYmY2OGJjYzMyZDg1MDVmMDZlNmU5NzI4M2FiNjMwZWQwNjhlNGVmMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk1YjU5MmQwNTJjMGJjOWI5NDVhOWZhYzkyMzE4OTU4YzE2NzRmMzNjZTBlZmMxMjE0ODlhZjEyOGZiYTIwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjgwOWIyNmQxOWUzMmY1NDkzYTBmODQ0NDk0MzY5YWY2YzIxZjhjOTc3ZmIwYWVjZDBmYTY3YTAyMWY3YTc4OCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTU2NjE0MmQ1ZTFmZGMzMjRjZWVkYTNhNTMyYTAwMDU4YmE1NTg5MzZlNDNlNTk1NDIwNGZkMzk1MTJhNzQyYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_36cea9d2efca4f0b804d8a95ea1e77e5",
+      "statement": "SSE handler 必须检查 http.Flusher，所有 response body 与 stream 必须关闭。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L303-L305",
+          "version": "repo-lines-v1:sha256:187f3c4b751865f02ab0e9b2b2b589d53c9a83045ad5063be83cf102d0cb3721:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMjBjNzljYjIwYjg2ZGExMzBmMTNmMWQ5ZTEwNjUyNjRjYzNjZDM0OGNiNWM2MjVlNzA0MmNlZGRiYjJlZDQ2YyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjk1YjU5MmQwNTJjMGJjOWI5NDVhOWZhYzkyMzE4OTU4YzE2NzRmMzNjZTBlZmMxMjE0ODlhZjEyOGZiYTIwNCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiOWIxN2U0ZmZjMDEwYjU1NTYyMzA0NWQ0ZDg2ODQ5OGVjNmQxNjFhZTNkODBiZDM4YzFkY2ZhMmNjZDVmNTgxMiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjIsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTU2NjE0MmQ1ZTFmZGMzMjRjZWVkYTNhNTMyYTAwMDU4YmE1NTg5MzZlNDNlNTk1NDIwNGZkMzk1MTJhNzQyYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_243e491111ee4de9b01ea041040606b4",
+      "statement": "responsestore 不启动后台 goroutine，采用惰性过期，并在读写时返回深拷贝，只有完整成功的响应才产生记录。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L160-L160",
+          "version": "repo-lines-v1:sha256:f667ca8c26fa7d6c7c1e343e5850b0344427faff9b5844d4f3a9ae392c9e54ff:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY2N2NhOGMyNmZhN2Q2YzdjMWUzNDNlNTg1MGIwMzQ0NDI3ZmFmZjliNTg0NGQ0ZjNhOWFlMzkyYzllNTRmZiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiZjY2N2NhOGMyNmZhN2Q2YzdjMWUzNDNlNTg1MGIwMzQ0NDI3ZmFmZjliNTg0NGQ0ZjNhOWFlMzkyYzllNTRmZiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiN2ExOWM2ZWI3Y2FiYjAxYzQ2YzcxNjJlZTcxZjljMDdjNmEwMmVkYjMxYzMwMzVjNTQ3ZDhlYzI5Mjg0ZTk0YyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNDk4NDdhNmI0OTBiYzliMjkzZjQ2Mjk4M2QwMTAzMjBhYzI3OWNkMjlmOTQwNmUwNzRkZWI5ZmEzNjY2ZTg4MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_99f1d95e8047452088e295e427acefbe",
+      "statement": "reasoning replay 在 IR 层携带 dialect/provider/upstream_model 绑定，由 API 层做 route pinning，避免切换到语义不兼容的 fallback。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L16-L18",
+          "version": "repo-lines-v1:sha256:2926958c15b4ee4d8f4772cf24681c57325e008002a7ef4a7cab8317020224f7:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmRiNTlhMWI0YzRiNWUzNjdkNWU1MjU5YmU4NzViMTc0NDA1ZDllZGJkNTM1NzlhNjI1MDQ0ZmFjZWY5M2E1OSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMGY0YzdjMzQ4OGRjNDU5M2Q3OTBlNzZhYmRlNTQ3MWE3YjRjY2Y4MmIyNDU2MzVjZWU3OWFhZjJjZDY4YjhhNSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZTk2MTcxMTY0ZWYxZDBjOWJlOTA5Y2RhMTVhMzNkZDEyN2IyODQwMDZjNDY0M2EyOTY0NjI0OWI1MjM1OTBhNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjA4MTM0OTFkZWNiZjAzMzg2ZjdlN2ZlMTVjODU0MDQ3ZGRkMTM4MjY5ZDdiMDk5NmQyNGFhMzVhMTBjMGE1MCJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

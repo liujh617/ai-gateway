@@ -85,6 +85,64 @@ docker run --rm -p 8080:8080 \
   open-ai-gateway:local
 ```
 
+## Intent Detection Sidecar
+
+`intent_detection` 功能依赖一个独立的 Python sidecar 进程，负责 17 类安全意图分类的 ONNX 推理。sidecar 代码与模型资产在 TinyBERT 工程 `tinybert-security-intent` 中（`src/intent_server.py`），与 gateway 分开部署、互不打包。
+
+### 启动
+
+在 TinyBERT 工程根目录，使用项目 venv 启动（默认监听 `127.0.0.1:8091`）：
+
+```bash
+.venv/bin/python src/intent_server.py --port 8091
+```
+
+Windows 下：
+
+```powershell
+.venv\Scripts\python.exe src\intent_server.py --port 8091
+```
+
+可选参数：
+
+- `--host`：监听地址，默认 `127.0.0.1`。
+- `--port`：监听端口，默认 `8091`。
+- `--checkpoint`：tokenizer 所在 checkpoint 目录，默认 `checkpoints/kd_t1_tc2_seed42`。
+- `--export`：ONNX 导出目录（含 `model.onnx`），默认 `exports/kd_t1_tc2_seed42`。
+- `--thresholds`：阈值文件路径，默认取 export 目录下的 `thresholds.json`。
+
+sidecar 启动时会加载模型并做一次 warmup 推理自检，任一失败立即以非零码退出，避免带着故障静默对外服务。就绪后输出监听地址与生效的 temperature / global_threshold。
+
+### 服务契约
+
+- `GET /healthz`：返回 `{"status":"ok"}`。
+- `POST /classify`：请求体 `{"text":"..."}`，响应体只含 `label_id` / `label` / `confidence` 三个字段。gateway 反序列化使用 `DisallowUnknownFields`，响应多任何字段都会被拒绝，扩字段需要两侧同步。
+- 延迟参考：预热后单次推理 4~33ms，gateway 默认 `timeout_ms=300` 足够；模型冷启动（进程首启）约百毫秒级。
+
+### gateway 侧配置
+
+`config.json` 中启用（完整字段见 `config.example.json`）：
+
+```json
+{
+  "intent_detection": {
+    "enabled": true,
+    "mode": "audit",
+    "provider": "sidecar",
+    "endpoint": "http://127.0.0.1:8091/classify",
+    "timeout_ms": 300,
+    "fail_open": true
+  }
+}
+```
+
+### 生产注意
+
+- sidecar 与 gateway 同机部署时保持 `--host 127.0.0.1`，不要把分类端口暴露到宿主网络之外。
+- `fail_open=true` 时 sidecar 不可用会放行请求并计入 `open_ai_gateway_intent_failures_total`；需要 fail-close 则设为 `false`（此时返回 503）。
+- 先以 `mode=audit` 观察分类分布，确认 `blocked_labels` 后再切 `enforce`。
+- 升级模型或阈值时先起新实例、切换 `endpoint`、再停旧实例；sidecar 无状态，可多实例并存。
+
 ## Runtime Endpoints
 
 - `GET /healthz`: health check，不需要鉴权。

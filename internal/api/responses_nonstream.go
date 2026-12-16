@@ -67,16 +67,16 @@ func (s *Server) handleNonStreamingResponse(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ResponsesPath, req.Model)
-	requestEvent.PreviousResponseID = req.PreviousResponseID
-	requestEvent.Body = rawBody(req)
-	s.audit.Record(r.Context(), requestEvent)
-
-	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+	requestBody := rawBody(req)
+	if msg := s.gateRejections(r.Context(), requestBody); msg != "" {
 		middleware.SetLogRoute(r.Context(), req.Model, "", "")
 		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.InvalidRequest(msg, ""))
 		return
 	}
+	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ResponsesPath, req.Model)
+	requestEvent.PreviousResponseID = req.PreviousResponseID
+	requestEvent.Body = requestBody
+	s.recordAudit(r.Context(), requestEvent)
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.requestTimeout)
 	defer cancel()
@@ -128,7 +128,7 @@ func (s *Server) handleNonStreamingResponse(w http.ResponseWriter, r *http.Reque
 	responseEvent := s.auditBaseEvent(r, audit.EventResponse, routes.ResponsesPath, req.Model)
 	responseEvent.Provider, responseEvent.UpstreamModel, responseEvent.Status = usedAttempt.ProviderName, usedAttempt.UpstreamModel, http.StatusOK
 	responseEvent.Body = rawBody(response)
-	s.audit.Record(r.Context(), responseEvent)
+	s.recordAudit(r.Context(), responseEvent)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(response)
 }

@@ -33,6 +33,7 @@ type Config struct {
 	Audit                    AuditConfig               `json:"audit"`
 	PIIDetection             PIIDetectionConfig        `json:"pii_detection"`
 	ContentSafety            ContentSafetyConfig       `json:"content_safety"`
+	IntentDetection          IntentDetectionConfig     `json:"intent_detection"`
 	Alerting                 AlertingConfig            `json:"alerting"`
 	Telemetry                TelemetryConfig           `json:"telemetry"`
 	Realtime                 RealtimeConfig            `json:"realtime"`
@@ -46,6 +47,7 @@ type Config struct {
 	auditEnabledEnvInvalid       bool
 	auditMaxFileBytesEnvInvalid  bool
 	auditEncryptionKeyEnvInvalid bool
+	auditRetentionEnvInvalid     bool
 }
 
 type ProviderConfig struct {
@@ -161,19 +163,195 @@ type LogConfig struct {
 	Level  string `json:"level"`
 }
 
+const (
+	AuditModeOff      = "off"
+	AuditModeMetadata = "metadata"
+	AuditModeSummary  = "summary"
+	AuditModeFull     = "full"
+
+	AuditContentPolicyNone    = "none"
+	AuditContentPolicyPrefix  = "prefix"
+	AuditContentPolicySummary = "summary"
+
+	DefaultAuditMode             = AuditModeSummary
+	DefaultAuditContentPolicy    = AuditContentPolicySummary
+	DefaultAuditPrefixMaxBytes   = 256
+	DefaultAuditMaxEventBytes    = 4096
+	DefaultAuditTargetEventBytes = 2048
+	DefaultAuditQueueCapacity    = 1024
+	DefaultAuditTTLHours         = 48
+	DefaultAuditMaxTotalBytes    = 100 << 20
+	DefaultAuditCleanupMinutes   = 5
+	DefaultAuditFileMaxBytes     = 10 << 20
+	DefaultAuditRotateMinutes    = 60
+	DefaultAuditFullTTLHours     = 1
+)
+
 type AuditConfig struct {
-	Enabled      bool                  `json:"enabled"`
-	Path         string                `json:"path"`
-	MaxFileBytes int64                 `json:"max_file_bytes"`
-	Encryption   AuditEncryptionConfig `json:"encryption"`
-	// RecordStreamChunks 是否逐 chunk 记录流式审计事件；默认 false，只记录 request/response/stream_done/error
-	RecordStreamChunks bool `json:"record_stream_chunks"`
+	// Enabled 是旧字段，保留以兼容旧配置；新配置请使用 Mode。
+	Enabled      bool   `json:"enabled"`
+	Path         string `json:"path"`
+	MaxFileBytes int64  `json:"max_file_bytes"`
+
+	Mode               string                `json:"mode"`
+	ContentPolicy      string                `json:"content_policy"`
+	PrefixMaxBytes     int                   `json:"prefix_max_bytes"`
+	Retention          AuditRetentionConfig  `json:"retention"`
+	File               AuditFileConfig       `json:"file"`
+	Queue              AuditQueueConfig      `json:"queue"`
+	FullMode           AuditFullModeConfig   `json:"full_mode"`
+	Encryption         AuditEncryptionConfig `json:"encryption"`
+	RecordStreamChunks bool                  `json:"record_stream_chunks"`
+
+	enabledPresent bool
+}
+
+type AuditRetentionConfig struct {
+	TTLHours              int   `json:"ttl_hours"`
+	MaxTotalBytes         int64 `json:"max_total_bytes"`
+	CleanupIntervalMinute int   `json:"cleanup_interval_minutes"`
+	CleanupOnStart        bool  `json:"cleanup_on_start"`
+}
+
+type AuditFileConfig struct {
+	MaxBytes             int64 `json:"max_bytes"`
+	RotateIntervalMinute int   `json:"rotate_interval_minutes"`
+}
+
+type AuditQueueConfig struct {
+	Capacity            int `json:"capacity"`
+	MaxEventBytes       int `json:"max_event_bytes"`
+	TargetAvgEventBytes int `json:"target_avg_event_bytes"`
+}
+
+type AuditFullModeConfig struct {
+	TTLHours int    `json:"ttl_hours"`
+	RevertTo string `json:"revert_to"`
 }
 
 type AuditEncryptionConfig struct {
 	Enabled   bool   `json:"enabled"`
 	Algorithm string `json:"algorithm"` // "aes-256-gcm"
 	KeyEnv    string `json:"key_env"`   // 环境变量名，如 "AUDIT_ENCRYPTION_KEY"
+}
+
+func defaultAuditRetentionConfig() AuditRetentionConfig {
+	return AuditRetentionConfig{
+		TTLHours:              DefaultAuditTTLHours,
+		MaxTotalBytes:         DefaultAuditMaxTotalBytes,
+		CleanupIntervalMinute: DefaultAuditCleanupMinutes,
+		CleanupOnStart:        true,
+	}
+}
+
+func defaultAuditFileConfig() AuditFileConfig {
+	return AuditFileConfig{MaxBytes: DefaultAuditFileMaxBytes, RotateIntervalMinute: DefaultAuditRotateMinutes}
+}
+
+func defaultAuditQueueConfig() AuditQueueConfig {
+	return AuditQueueConfig{Capacity: DefaultAuditQueueCapacity, MaxEventBytes: DefaultAuditMaxEventBytes, TargetAvgEventBytes: DefaultAuditTargetEventBytes}
+}
+
+func defaultAuditFullModeConfig() AuditFullModeConfig {
+	return AuditFullModeConfig{TTLHours: DefaultAuditFullTTLHours, RevertTo: AuditModeSummary}
+}
+
+// UnmarshalJSON 记录旧字段 enabled/max_file_bytes 是否显式出现，用于旧配置映射。
+func (c *AuditConfig) UnmarshalJSON(data []byte) error {
+	type plain AuditConfig
+	value := plain{
+		Mode:           DefaultAuditMode,
+		ContentPolicy:  DefaultAuditContentPolicy,
+		PrefixMaxBytes: DefaultAuditPrefixMaxBytes,
+		Retention:      defaultAuditRetentionConfig(),
+		File:           defaultAuditFileConfig(),
+		Queue:          defaultAuditQueueConfig(),
+		FullMode:       defaultAuditFullModeConfig(),
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode((*plain)(&value)); err != nil {
+		return err
+	}
+	var presence map[string]json.RawMessage
+	if err := json.Unmarshal(data, &presence); err != nil {
+		return err
+	}
+	_, value.enabledPresent = presence["enabled"]
+	_, modePresent := presence["mode"]
+	_, queuePresent := presence["queue"]
+	_, filePresent := presence["file"]
+	*c = AuditConfig(value)
+	if !modePresent && c.enabledPresent {
+		if c.Enabled {
+			c.Mode = AuditModeSummary
+		} else {
+			c.Mode = AuditModeOff
+		}
+	}
+	if !filePresent && c.MaxFileBytes > 0 {
+		c.File.MaxBytes = c.MaxFileBytes
+	}
+	if queuePresent && c.Queue.Capacity <= 0 {
+		c.Queue.Capacity = DefaultAuditQueueCapacity
+	}
+	return nil
+}
+
+func (c *AuditRetentionConfig) UnmarshalJSON(data []byte) error {
+	type plain AuditRetentionConfig
+	value := plain(defaultAuditRetentionConfig())
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*c = AuditRetentionConfig(value)
+	return nil
+}
+
+func (c *AuditFileConfig) UnmarshalJSON(data []byte) error {
+	type plain AuditFileConfig
+	value := plain(defaultAuditFileConfig())
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*c = AuditFileConfig(value)
+	return nil
+}
+
+func (c *AuditQueueConfig) UnmarshalJSON(data []byte) error {
+	type plain AuditQueueConfig
+	value := plain(defaultAuditQueueConfig())
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*c = AuditQueueConfig(value)
+	return nil
+}
+
+func (c *AuditFullModeConfig) UnmarshalJSON(data []byte) error {
+	type plain AuditFullModeConfig
+	value := plain(defaultAuditFullModeConfig())
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&value); err != nil {
+		return err
+	}
+	*c = AuditFullModeConfig(value)
+	return nil
+}
+
+// ActiveMode 返回有效的审计模式（不会返回空字符串）。
+func (c AuditConfig) ActiveMode() string {
+	if c.Mode == "" {
+		return DefaultAuditMode
+	}
+	return c.Mode
 }
 
 type RealtimeConfig struct {
@@ -199,10 +377,18 @@ type CheckReport struct {
 	LogFormat                      string                   `json:"log_format"`
 	LogLevel                       string                   `json:"log_level"`
 	AuditEnabled                   bool                     `json:"audit_enabled"`
+	AuditMode                      string                   `json:"audit_mode"`
+	AuditContentPolicy             string                   `json:"audit_content_policy"`
 	AuditPath                      string                   `json:"audit_path"`
 	AuditMaxFileBytes              int64                    `json:"audit_max_file_bytes"`
 	AuditEncryptionEnabled         bool                     `json:"audit_encryption_enabled"`
 	AuditEncryptionAlgorithm       string                   `json:"audit_encryption_algorithm"`
+	IntentDetectionEnabled         bool                     `json:"intent_detection_enabled"`
+	IntentDetectionMode            string                   `json:"intent_detection_mode"`
+	IntentDetectionProvider        string                   `json:"intent_detection_provider"`
+	IntentDetectionFailOpen        bool                     `json:"intent_detection_fail_open"`
+	IntentDetectionUnknownAction   string                   `json:"intent_detection_unknown_action"`
+	IntentDetectionBlockedLabels   int                      `json:"intent_detection_blocked_labels"`
 	RateLimitRequestsPerMinute     int                      `json:"rate_limit_requests_per_minute"`
 	RateLimitUserRequestsPerMinute int                      `json:"rate_limit_user_requests_per_minute"`
 	ProviderHealthFailureThreshold int                      `json:"provider_health_failure_threshold"`
@@ -356,10 +542,18 @@ func (c *Config) CheckReport() CheckReport {
 		LogFormat:                      c.Log.Format,
 		LogLevel:                       c.Log.Level,
 		AuditEnabled:                   c.Audit.Enabled,
+		AuditMode:                      c.Audit.ActiveMode(),
+		AuditContentPolicy:             c.Audit.ContentPolicy,
 		AuditPath:                      c.Audit.Path,
 		AuditMaxFileBytes:              c.Audit.MaxFileBytes,
 		AuditEncryptionEnabled:         c.Audit.Encryption.Enabled,
 		AuditEncryptionAlgorithm:       c.Audit.Encryption.Algorithm,
+		IntentDetectionEnabled:         c.IntentDetection.Enabled,
+		IntentDetectionMode:            c.IntentDetection.Mode,
+		IntentDetectionProvider:        c.IntentDetection.Provider,
+		IntentDetectionFailOpen:        c.IntentDetection.FailOpen,
+		IntentDetectionUnknownAction:   c.IntentDetection.UnknownAction,
+		IntentDetectionBlockedLabels:   len(c.IntentDetection.BlockedLabels),
 		RateLimitRequestsPerMinute:     c.RateLimit.RequestsPerMinute,
 		ProviderHealthFailureThreshold: c.ProviderHealth.FailureThreshold,
 		ProviderHealthCooldownSeconds:  c.ProviderHealth.CooldownSeconds,
@@ -484,7 +678,15 @@ func Default() *Config {
 			Level:  "info",
 		},
 		Audit: AuditConfig{
-			Path: "audit/agent-trace.jsonl",
+			Path:           "audit/agent-trace.jsonl",
+			Mode:           DefaultAuditMode,
+			ContentPolicy:  DefaultAuditContentPolicy,
+			PrefixMaxBytes: DefaultAuditPrefixMaxBytes,
+			Retention:      defaultAuditRetentionConfig(),
+			File:           defaultAuditFileConfig(),
+			Queue:          defaultAuditQueueConfig(),
+			FullMode:       defaultAuditFullModeConfig(),
+			MaxFileBytes:   DefaultAuditFileMaxBytes,
 			Encryption: AuditEncryptionConfig{
 				Enabled:   false,
 				Algorithm: "aes-256-gcm",
@@ -511,6 +713,7 @@ func Default() *Config {
 			LogMatches: true,
 			Threshold:  string(ThresholdMedium),
 		},
+		IntentDetection: DefaultIntentDetectionConfig(),
 		Alerting: AlertingConfig{
 			Enabled: false,
 			RateLimit: AlertRateLimitConfig{
@@ -652,6 +855,9 @@ func (c *Config) Validate() error {
 	if c.auditMaxFileBytesEnvInvalid {
 		return fmt.Errorf("GATEWAY_AUDIT_MAX_FILE_BYTES must be a non-negative integer")
 	}
+	if c.auditRetentionEnvInvalid {
+		return fmt.Errorf("GATEWAY_AUDIT_RETENTION_TTL_HOURS must be an integer and GATEWAY_AUDIT_MAX_TOTAL_BYTES must be a non-negative integer")
+	}
 	if strings.TrimSpace(c.Audit.Path) == "" {
 		return fmt.Errorf("audit.path must be non-empty")
 	}
@@ -661,9 +867,58 @@ func (c *Config) Validate() error {
 	if c.Audit.MaxFileBytes < 0 {
 		return fmt.Errorf("audit.max_file_bytes must be non-negative")
 	}
+	switch c.Audit.ActiveMode() {
+	case AuditModeOff, AuditModeMetadata, AuditModeSummary, AuditModeFull:
+	default:
+		return fmt.Errorf("audit.mode must be off, metadata, summary, or full")
+	}
+	switch c.Audit.ContentPolicy {
+	case AuditContentPolicyNone, AuditContentPolicyPrefix, AuditContentPolicySummary:
+	default:
+		return fmt.Errorf("audit.content_policy must be none, prefix, or summary")
+	}
+	if c.Audit.PrefixMaxBytes < 0 || c.Audit.PrefixMaxBytes > 4096 {
+		return fmt.Errorf("audit.prefix_max_bytes must be between 0 and 4096")
+	}
+	if c.Audit.PrefixMaxBytes > c.Audit.Queue.MaxEventBytes {
+		return fmt.Errorf("audit.prefix_max_bytes must not exceed audit.queue.max_event_bytes")
+	}
+	if c.Audit.Retention.TTLHours < 1 {
+		return fmt.Errorf("audit.retention.ttl_hours must be at least 1")
+	}
+	if c.Audit.Retention.MaxTotalBytes < 1<<20 {
+		return fmt.Errorf("audit.retention.max_total_bytes must be at least 1048576")
+	}
+	if c.Audit.Retention.CleanupIntervalMinute < 1 {
+		return fmt.Errorf("audit.retention.cleanup_interval_minutes must be at least 1")
+	}
+	if c.Audit.File.MaxBytes < 1<<20 {
+		return fmt.Errorf("audit.file.max_bytes must be at least 1048576")
+	}
+	if c.Audit.File.RotateIntervalMinute < 1 {
+		return fmt.Errorf("audit.file.rotate_interval_minutes must be at least 1")
+	}
+	if c.Audit.Retention.MaxTotalBytes < c.Audit.File.MaxBytes {
+		return fmt.Errorf("audit.retention.max_total_bytes must be at least audit.file.max_bytes")
+	}
+	if c.Audit.Queue.Capacity < 1 {
+		return fmt.Errorf("audit.queue.capacity must be at least 1")
+	}
+	if c.Audit.Queue.MaxEventBytes < 512 || c.Audit.Queue.MaxEventBytes > 65536 {
+		return fmt.Errorf("audit.queue.max_event_bytes must be between 512 and 65536")
+	}
+	if c.Audit.Queue.TargetAvgEventBytes < 256 || c.Audit.Queue.TargetAvgEventBytes > c.Audit.Queue.MaxEventBytes {
+		return fmt.Errorf("audit.queue.target_avg_event_bytes must be between 256 and audit.queue.max_event_bytes")
+	}
+	if c.Audit.FullMode.TTLHours < 1 {
+		return fmt.Errorf("audit.full_mode.ttl_hours must be at least 1")
+	}
+	if c.Audit.FullMode.RevertTo != "" && c.Audit.FullMode.RevertTo != AuditModeSummary {
+		return fmt.Errorf("audit.full_mode.revert_to must be summary")
+	}
 	// 验证审计加密配置
 	if c.auditEncryptionKeyEnvInvalid {
-		return fmt.Errorf("GATEWAY_AUDIT_ENCRYPTION_ENABLED must be true or false, or GATEWAY_AUDIT_ENCRYPTION_KEY must be 32 bytes")
+		return fmt.Errorf("GATEWAY_AUDIT_ENCRYPTION_ENABLED must be true or false, or GATEWAY_AUDIT_ENCRYPTION_KEY must be base64 of 32 bytes")
 	}
 	if c.Audit.Encryption.Enabled {
 		// 验证算法
@@ -800,6 +1055,10 @@ func (c *Config) Validate() error {
 	if err := c.ContentSafety.Validate(); err != nil {
 		return err
 	}
+	// 验证意图识别配置
+	if err := c.IntentDetection.Validate(); err != nil {
+		return err
+	}
 	// 验证告警配置
 	if err := c.Alerting.Validate(); err != nil {
 		return err
@@ -888,6 +1147,64 @@ func (c *Config) ModelNames() []string {
 	return names
 }
 
+func (c *Config) applyAuditDefaults() {
+	if c.Audit.Mode == "" {
+		// 旧配置没有 mode 时以 enabled 映射；新配置默认 summary（Q1 裁决）。
+		if c.Audit.enabledPresent {
+			if c.Audit.Enabled {
+				c.Audit.Mode = AuditModeSummary
+			} else {
+				c.Audit.Mode = AuditModeOff
+			}
+		} else {
+			c.Audit.Mode = DefaultAuditMode
+		}
+	}
+	if c.Audit.ContentPolicy == "" {
+		c.Audit.ContentPolicy = DefaultAuditContentPolicy
+	}
+	if c.Audit.PrefixMaxBytes == 0 {
+		c.Audit.PrefixMaxBytes = DefaultAuditPrefixMaxBytes
+	}
+	if c.Audit.Retention.TTLHours == 0 {
+		c.Audit.Retention.TTLHours = DefaultAuditTTLHours
+	}
+	if c.Audit.Retention.MaxTotalBytes == 0 {
+		c.Audit.Retention.MaxTotalBytes = DefaultAuditMaxTotalBytes
+	}
+	if c.Audit.Retention.CleanupIntervalMinute == 0 {
+		c.Audit.Retention.CleanupIntervalMinute = DefaultAuditCleanupMinutes
+	}
+	if c.Audit.File.MaxBytes == 0 {
+		if c.Audit.MaxFileBytes > 0 {
+			c.Audit.File.MaxBytes = c.Audit.MaxFileBytes
+		} else {
+			c.Audit.File.MaxBytes = DefaultAuditFileMaxBytes
+		}
+	}
+	if c.Audit.File.RotateIntervalMinute == 0 {
+		c.Audit.File.RotateIntervalMinute = DefaultAuditRotateMinutes
+	}
+	if c.Audit.Queue.Capacity == 0 {
+		c.Audit.Queue.Capacity = DefaultAuditQueueCapacity
+	}
+	if c.Audit.Queue.MaxEventBytes == 0 {
+		c.Audit.Queue.MaxEventBytes = DefaultAuditMaxEventBytes
+	}
+	if c.Audit.Queue.TargetAvgEventBytes == 0 {
+		c.Audit.Queue.TargetAvgEventBytes = DefaultAuditTargetEventBytes
+	}
+	if c.Audit.FullMode.TTLHours == 0 {
+		c.Audit.FullMode.TTLHours = DefaultAuditFullTTLHours
+	}
+	if c.Audit.FullMode.RevertTo == "" {
+		c.Audit.FullMode.RevertTo = AuditModeSummary
+	}
+	// 旧字段与新字段保持同步，便于 CheckReport 与既有调用方读取。
+	c.Audit.MaxFileBytes = c.Audit.File.MaxBytes
+	c.Audit.Enabled = c.Audit.Mode != AuditModeOff
+}
+
 func (c *Config) applyDefaults() {
 	if c.ResponseStore == nil {
 		c.ResponseStore = &ResponseStoreConfig{
@@ -943,22 +1260,55 @@ func (c *Config) applyDefaults() {
 	if c.Audit.Path == "" {
 		c.Audit.Path = "audit/agent-trace.jsonl"
 	}
+	c.applyAuditDefaults()
 	if c.PIIDetection.Action == "" {
 		c.PIIDetection.Action = string(PIIActionAlert)
 	}
 	if c.ContentSafety.Action == "" {
 		c.ContentSafety.Action = string(ContentSafetyActionAlert)
 	}
+	if !c.IntentDetection.Enabled &&
+		c.IntentDetection.Mode == "" &&
+		c.IntentDetection.Provider == "" &&
+		c.IntentDetection.Endpoint == "" &&
+		c.IntentDetection.TimeoutMS == 0 &&
+		!c.IntentDetection.FailOpen &&
+		c.IntentDetection.UnknownAction == "" &&
+		len(c.IntentDetection.BlockedLabels) == 0 {
+		c.IntentDetection = DefaultIntentDetectionConfig()
+	}
+	if c.IntentDetection.Mode == "" {
+		c.IntentDetection.Mode = string(IntentModeAudit)
+	}
+	if c.IntentDetection.Provider == "" {
+		c.IntentDetection.Provider = "sidecar"
+	}
+	if c.IntentDetection.TimeoutMS == 0 {
+		c.IntentDetection.TimeoutMS = 300
+	}
+	if c.IntentDetection.UnknownAction == "" {
+		c.IntentDetection.UnknownAction = string(IntentActionReview)
+	}
 	if c.ContentSafety.Enabled && len(c.ContentSafety.Categories) == 0 {
 		c.ContentSafety.Categories = []string{"politics", "pornography", "violence", "advertising"}
+	}
+	if env := os.Getenv("GATEWAY_AUDIT_MODE"); env != "" {
+		c.Audit.Mode = env
 	}
 	if env := os.Getenv("GATEWAY_AUDIT_ENABLED"); env != "" {
 		enabled, ok := parseBoolEnv(env)
 		if !ok {
 			c.auditEnabledEnvInvalid = true
-		} else {
-			c.Audit.Enabled = enabled
+		} else if os.Getenv("GATEWAY_AUDIT_MODE") == "" {
+			if enabled {
+				c.Audit.Mode = AuditModeSummary
+			} else {
+				c.Audit.Mode = AuditModeOff
+			}
 		}
+	}
+	if env := os.Getenv("GATEWAY_AUDIT_CONTENT_POLICY"); env != "" {
+		c.Audit.ContentPolicy = env
 	}
 	if env := os.Getenv("GATEWAY_AUDIT_PATH"); env != "" {
 		c.Audit.Path = env
@@ -969,6 +1319,23 @@ func (c *Config) applyDefaults() {
 			c.auditMaxFileBytesEnvInvalid = true
 		} else {
 			c.Audit.MaxFileBytes = maxFileBytes
+			c.Audit.File.MaxBytes = maxFileBytes
+		}
+	}
+	if env := os.Getenv("GATEWAY_AUDIT_RETENTION_TTL_HOURS"); env != "" {
+		value, err := strconv.Atoi(env)
+		if err != nil {
+			c.auditRetentionEnvInvalid = true
+		} else {
+			c.Audit.Retention.TTLHours = value
+		}
+	}
+	if env := os.Getenv("GATEWAY_AUDIT_MAX_TOTAL_BYTES"); env != "" {
+		value, err := parseNonNegativeInt64Env(env)
+		if err != nil {
+			c.auditRetentionEnvInvalid = true
+		} else {
+			c.Audit.Retention.MaxTotalBytes = value
 		}
 	}
 	if c.Audit.Encryption.Algorithm == "" {
@@ -987,8 +1354,8 @@ func (c *Config) applyDefaults() {
 		}
 	}
 	if env := os.Getenv("GATEWAY_AUDIT_ENCRYPTION_KEY"); env != "" {
-		// 密钥长度验证：AES-256需要32字节
-		if len(env) != 32 {
+		// SEC-10：环境变量统一按 base64 解码后的 32 字节密钥校验，与 main.loadEncryptionKey 语义一致。
+		if key, err := base64.StdEncoding.DecodeString(env); err != nil || len(key) != 32 {
 			c.auditEncryptionKeyEnvInvalid = true
 		} else {
 			c.Audit.Encryption.KeyEnv = "GATEWAY_AUDIT_ENCRYPTION_KEY"
@@ -998,6 +1365,9 @@ func (c *Config) applyDefaults() {
 	if c.Audit.Encryption.Algorithm == "" {
 		c.Audit.Encryption.Algorithm = "aes-256-gcm"
 	}
+	// 环境变量可能改写 mode/file/retention，最后统一同步旧字段。
+	c.Audit.MaxFileBytes = c.Audit.File.MaxBytes
+	c.Audit.Enabled = c.Audit.Mode != AuditModeOff
 	if c.ProviderHealth.FailureThreshold == 0 {
 		c.ProviderHealth.FailureThreshold = 2
 	}

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 0.4.0 - 2026-12-16
+
 ### Added
 
 - Added a Codex Responses-to-DeepSeek reasoning bridge with stateless encrypted reasoning items, streaming tool loops, route pinning, and cross-instance replay.

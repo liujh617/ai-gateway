@@ -80,31 +80,32 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 		return
 	}
 	defer stream.Close()
-	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ResponsesPath, req.Model)
-	requestEvent.PreviousResponseID, requestEvent.Body = req.PreviousResponseID, rawBody(req)
-	s.audit.Record(r.Context(), requestEvent)
-
-	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+	requestBody := rawBody(req)
+	if msg := s.gateRejections(r.Context(), requestBody); msg != "" {
 		middleware.SetLogRoute(r.Context(), req.Model, "", "")
 		s.writeAuditedError(w, r, routes.ResponsesPath, req.Model, compat.InvalidRequest(msg, ""))
 		return
 	}
+	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ResponsesPath, req.Model)
+	requestEvent.PreviousResponseID, requestEvent.Body = req.PreviousResponseID, requestBody
+	s.recordAudit(r.Context(), requestEvent)
 
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
+	agg := audit.NewStreamAggregator()
 	responseID, messageID := responseIdentifier("resp"), responseIdentifier("msg")
 	sequence := 0
 	emit := func(eventType string, fields map[string]any) bool {
 		fields["type"], fields["sequence_number"] = eventType, sequence
 		sequence++
 		if err := writeTypedSSE(w, eventType, fields); err != nil {
+			s.recordStreamAbort(r, routes.ResponsesPath, req.Model, attempt.ProviderName, attempt.UpstreamModel, "client_disconnect", agg)
 			return false
 		}
-		event := s.auditBaseEvent(r, audit.EventStreamChunk, routes.ResponsesPath, req.Model)
-		event.Provider, event.UpstreamModel, event.Status, event.Body = attempt.ProviderName, attempt.UpstreamModel, http.StatusOK, rawBody(fields)
-		if s.recordStreamChunks {
-			s.audit.Record(r.Context(), event)
+		agg.AddChunk(len(rawBody(fields)))
+		if eventType == "error" {
+			s.recordStreamAbort(r, routes.ResponsesPath, req.Model, attempt.ProviderName, attempt.UpstreamModel, "stream_error", agg)
 		}
 		flusher.Flush()
 		return true
@@ -145,6 +146,8 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 			}
 			if !errors.Is(err, context.Canceled) {
 				emit("error", map[string]any{"error": compat.ErrorResponseFor(providerError(err)).Error})
+			} else {
+				s.recordStreamAbort(r, routes.ResponsesPath, req.Model, attempt.ProviderName, attempt.UpstreamModel, "context_canceled", agg)
 			}
 			return
 		}
@@ -278,9 +281,6 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 	if !emit("response.completed", map[string]any{"response": completed}) {
 		return
 	}
-	if _, err := io.WriteString(w, "data: [DONE]\n\n"); err != nil {
-		return
-	}
 	flusher.Flush()
 	if willStore {
 		payload, err := json.Marshal(completed)
@@ -291,9 +291,13 @@ func (s *Server) handleDialectStreamingResponse(w http.ResponseWriter, r *http.R
 		}
 	}
 	s.observeUsage(routes.ResponsesPath, req.Model, attempt.ProviderName, binding.Client, result.Usage, attempt.Pricing)
+	if result.Usage != nil {
+		agg.AddUsage(result.Usage.PromptTokens, result.Usage.CompletionTokens, result.Usage.TotalTokens)
+	}
 	doneEvent := s.auditBaseEvent(r, audit.EventStreamDone, routes.ResponsesPath, req.Model)
 	doneEvent.Provider, doneEvent.UpstreamModel, doneEvent.Status = attempt.ProviderName, attempt.UpstreamModel, http.StatusOK
-	s.audit.Record(r.Context(), doneEvent)
+	agg.Apply(&doneEvent)
+	s.recordAudit(r.Context(), doneEvent)
 }
 
 type dialectResponseFunctionState struct {

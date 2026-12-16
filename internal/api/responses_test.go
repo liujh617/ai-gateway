@@ -747,8 +747,9 @@ func TestResponsesStreamOK(t *testing.T) {
 		}
 		last = index
 	}
-	if !strings.Contains(text, "data: [DONE]\n\n") {
-		t.Fatalf("missing stream sentinel: %s", text)
+	// Responses 协议以 response.completed 作为流终止信号，不使用 chat-completions 的 [DONE] 哨兵。
+	if strings.Contains(text, "[DONE]") {
+		t.Fatalf("Responses stream must not contain [DONE]: %s", text)
 	}
 }
 
@@ -917,11 +918,14 @@ func TestResponsesAuditUsesResponsesBodies(t *testing.T) {
 	if len(events) != 2 || events[0].Path != "/v1/responses" || events[1].Path != "/v1/responses" {
 		t.Fatalf("events=%#v", events)
 	}
-	if !strings.Contains(string(events[0].Body), `"input":"hello"`) {
-		t.Fatalf("request body=%s", events[0].Body)
+	if strings.Contains(string(events[0].Body), `"input":"hello"`) {
+		t.Fatalf("request body should not contain raw input: %s", events[0].Body)
 	}
-	if !strings.Contains(string(events[1].Body), `"object":"response"`) {
-		t.Fatalf("response body=%s", events[1].Body)
+	if events[0].Summary == nil || events[0].Summary.Model != "test-model" {
+		t.Fatalf("request summary = %#v", events[0].Summary)
+	}
+	if strings.Contains(string(events[1].Body), `"object":"response"`) {
+		t.Fatalf("response body should not contain raw object: %s", events[1].Body)
 	}
 }
 
@@ -985,14 +989,21 @@ func TestResponsesStreamAuditsTypedEvents(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", rr.Code, rr.Body.String())
 	}
-	foundDelta := false
+	// 新契约：SSE 不逐事件落盘，单请求只产生一条最终 stream_done 事件。
+	done := 0
 	for _, event := range recorder.Events() {
-		if event.Event == audit.EventStreamChunk && strings.Contains(string(event.Body), `"type":"response.output_text.delta"`) {
-			foundDelta = true
+		if event.Event == audit.EventStreamChunk {
+			t.Fatalf("stream chunks must not be audited: %#v", event)
+		}
+		if event.Event == audit.EventStreamDone {
+			done++
+			if event.Summary == nil || !event.Summary.Stream {
+				t.Fatalf("stream_done summary = %#v", event.Summary)
+			}
 		}
 	}
-	if !foundDelta {
-		t.Fatalf("typed delta not audited: %#v", recorder.Events())
+	if done != 1 {
+		t.Fatalf("stream_done events = %d, want 1: %#v", done, recorder.Events())
 	}
 }
 

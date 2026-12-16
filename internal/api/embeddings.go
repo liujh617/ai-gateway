@@ -27,6 +27,10 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	if !s.checkUserRateLimit(w, r, req.User) {
 		return
 	}
+	var ok bool
+	if r, ok = s.checkIntent(w, r, intentTextFromRawInput(req.Input)); !ok {
+		return
+	}
 	if err := req.Validate(); err != nil {
 		s.writeAuditedError(w, r, routes.EmbeddingsPath, req.Model, err)
 		return
@@ -47,7 +51,7 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	externalModel := req.Model
 	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.EmbeddingsPath, externalModel)
 	requestEvent.Body = rawBody(req)
-	s.audit.Record(r.Context(), requestEvent)
+	s.recordAudit(r.Context(), requestEvent)
 
 	ctx, cancel := context.WithTimeout(r.Context(), s.requestTimeout)
 	defer cancel()
@@ -63,7 +67,7 @@ func (s *Server) handleEmbeddings(w http.ResponseWriter, r *http.Request) {
 	responseEvent.UpstreamModel = upstreamModel
 	responseEvent.Status = http.StatusOK
 	responseEvent.Body = rawBody(resp)
-	s.audit.Record(r.Context(), responseEvent)
+	s.recordAudit(r.Context(), responseEvent)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)

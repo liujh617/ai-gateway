@@ -1,6 +1,10 @@
 .git
 .agents
 .codex
+.claude
+.tmp
+.workbuddy
+worktrees
 
 bin
 dist
@@ -8,11 +12,16 @@ tmp
 temp
 
 *.log
+nohup.out
 *.exe
 *.test
 coverage.out
 coverage.html
+fix_*.py
 
+# 审计产物可能包含请求正文，绝不进入构建上下文
+audit
+/config.json
 config.local.json
 *.local.json
 .env

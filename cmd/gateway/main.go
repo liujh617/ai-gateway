@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -47,7 +48,8 @@ func main() {
 	defer stop()
 
 	if shouldInspectAudit(os.Args) {
-		if err := runAuditInspect(os.Stdout, auditInspectPath(os.Args)); err != nil {
+		path, page, size := auditInspectArgs(os.Args)
+		if err := runAuditInspectPage(os.Stdout, path, page, size); err != nil {
 			logger.Error("audit inspect failed", "error", err)
 			os.Exit(1)
 		}
@@ -92,7 +94,12 @@ func main() {
 		logger.Error("failed to configure request detectors", "error", err)
 		os.Exit(1)
 	}
-	auditRecorder, err := buildAuditRecorder(cfg, piiDetector, contentSafetyDetector)
+	intentClassifier, intentPolicy, err := buildIntentDetection(cfg)
+	if err != nil {
+		logger.Error("failed to configure intent detection", "error", err)
+		os.Exit(1)
+	}
+	auditRecorder, err := buildAuditRecorder(cfg, logger, piiDetector, contentSafetyDetector)
 	if err != nil {
 		logger.Error("failed to configure audit", "error", err)
 		os.Exit(1)
@@ -123,11 +130,18 @@ func main() {
 		},
 		MaxBodyBytes:          cfg.MaxRequestBodyBytes,
 		Audit:                 auditRecorder,
+		AuditMode:             cfg.Audit.ActiveMode(),
+		AuditContentPolicy:    cfg.Audit.ContentPolicy,
+		AuditPrefixMaxBytes:   cfg.Audit.PrefixMaxBytes,
 		RecordStreamChunks:    cfg.Audit.RecordStreamChunks,
 		PIIDetector:           piiDetector,
 		PIIDetectionAction:    audit.PIIDetectionAction(cfg.PIIDetection.Action),
-		ContentSafetyDetector: contentSafetyDetector,
+		ContentSafetyDetector: contentSafetyDetectorOption(contentSafetyDetector),
 		ContentSafetyAction:   audit.ContentSafetyAction(cfg.ContentSafety.Action),
+		IntentClassifier:      intentClassifier,
+		IntentPolicy:          intentPolicy,
+		IntentMode:            audit.IntentMode(cfg.IntentDetection.Mode),
+		IntentFailOpen:        cfg.IntentDetection.FailOpen,
 		ResponseStore: responsestore.New(responsestore.Config{
 			TTL:             time.Duration(cfg.ResponseStore.TTLSeconds) * time.Second,
 			MaxEntries:      cfg.ResponseStore.MaxEntries,
@@ -155,6 +169,8 @@ func main() {
 		EnableDecryption: cfg.Audit.Encryption.Enabled,
 		Metrics:          metrics,
 		RateLimiter:      rateLimiter,
+		AuthTokens:       dashboardAuthTokens(cfg),
+		RequireAuth:      true,
 	})
 	if err != nil {
 		logger.Error("failed to configure dashboard", "error", err)
@@ -169,7 +185,7 @@ func main() {
 	gatewayHandler := apiServer.Handler()
 	dashboardRouter := dashboardAPI.Router()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/v1/") {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/") || strings.HasPrefix(r.URL.Path, "/dashboard") {
 			dashboardRouter.ServeHTTP(w, r)
 			return
 		}
@@ -209,6 +225,12 @@ func main() {
 		"content_safety_action", cfg.ContentSafety.Action,
 		"content_safety_threshold", cfg.ContentSafety.Threshold,
 		"content_safety_categories", cfg.ContentSafety.GetCategoriesString(),
+		"intent_detection_enabled", cfg.IntentDetection.Enabled,
+		"intent_detection_mode", cfg.IntentDetection.Mode,
+		"intent_detection_provider", cfg.IntentDetection.Provider,
+		"intent_detection_fail_open", cfg.IntentDetection.FailOpen,
+		"intent_detection_unknown_action", cfg.IntentDetection.UnknownAction,
+		"intent_detection_blocked_labels", len(cfg.IntentDetection.BlockedLabels),
 		"rate_limit_requests_per_minute", cfg.RateLimit.RequestsPerMinute,
 		"user_rate_limit_requests_per_minute", cfg.RateLimit.UserRequestsPerMinute,
 		"client_rate_limit_overrides", len(cfg.ClientRateLimitMap()),
@@ -236,13 +258,44 @@ func shouldInspectAudit(args []string) bool {
 }
 
 func auditInspectPath(args []string) string {
-	if len(args) > 2 && strings.TrimSpace(args[2]) != "" {
-		return args[2]
+	path, _, _ := auditInspectArgs(args)
+	return path
+}
+
+// auditInspectArgs 解析 `audit-inspect [path] [--page N] [--size N]`。
+func auditInspectArgs(args []string) (string, int, int) {
+	path := ""
+	page, size := 1, 0
+	for i := 2; i < len(args); i++ {
+		switch args[i] {
+		case "--page":
+			if i+1 < len(args) {
+				if value, err := strconv.Atoi(args[i+1]); err == nil && value > 0 {
+					page = value
+				}
+				i++
+			}
+		case "--size":
+			if i+1 < len(args) {
+				if value, err := strconv.Atoi(args[i+1]); err == nil && value > 0 && value <= 5000 {
+					size = value
+				}
+				i++
+			}
+		default:
+			if path == "" && !strings.HasPrefix(args[i], "--") && strings.TrimSpace(args[i]) != "" {
+				path = args[i]
+			}
+		}
 	}
-	if env := os.Getenv("GATEWAY_AUDIT_PATH"); env != "" {
-		return env
+	if path == "" {
+		if env := os.Getenv("GATEWAY_AUDIT_PATH"); env != "" {
+			path = env
+		} else {
+			path = "audit/agent-trace.jsonl"
+		}
 	}
-	return "audit/agent-trace.jsonl"
+	return path, page, size
 }
 
 func runConfigCheck(w io.Writer, path string) error {
@@ -268,46 +321,115 @@ type auditInspectSummary struct {
 	Status        int       `json:"status,omitempty"`
 	DurationMS    int64     `json:"duration_ms,omitempty"`
 	BodyBytes     int       `json:"body_bytes,omitempty"`
+	Mode          string    `json:"mode,omitempty"`
+	MessageCount  int       `json:"message_count,omitempty"`
+	TotalTokens   int       `json:"total_tokens,omitempty"`
+	Truncated     bool      `json:"truncated,omitempty"`
 	Error         string    `json:"error,omitempty"`
 }
 
 func runAuditInspect(w io.Writer, path string) error {
-	file, err := os.Open(path)
+	return runAuditInspectPage(w, path, 1, 0)
+}
+
+// runAuditInspectPage 读取活跃文件与所有分片，按时间倒序分页输出摘要。
+func runAuditInspectPage(w io.Writer, path string, page, size int) error {
+	files, err := audit.AuditFiles(path)
 	if err != nil {
 		return fmt.Errorf("open audit file: %w", err)
 	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
+	if len(files) == 0 {
+		return fmt.Errorf("open audit file: %w", os.ErrNotExist)
+	}
+	const maxInspectLines = 200000
+	summaries := make([]auditInspectSummary, 0, 256)
+	lineCount := 0
+	for _, filePath := range files {
+		file, openErr := os.Open(filePath)
+		if openErr != nil {
+			if os.IsNotExist(openErr) {
+				continue
+			}
+			return fmt.Errorf("open audit file: %w", openErr)
+		}
+		scanner := bufio.NewScanner(file)
+		scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+		for scanner.Scan() {
+			lineCount++
+			if lineCount > maxInspectLines {
+				break
+			}
+			var event audit.Event
+			if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
+				_ = file.Close()
+				return fmt.Errorf("decode audit line %d: %w", lineCount, err)
+			}
+			summary := auditInspectSummary{
+				Timestamp:     event.Timestamp,
+				Event:         event.Event,
+				RequestID:     event.RequestID,
+				TraceID:       event.TraceID,
+				Path:          event.Path,
+				Client:        event.Client,
+				ExternalModel: event.ExternalModel,
+				Provider:      event.Provider,
+				UpstreamModel: event.UpstreamModel,
+				Status:        event.Status,
+				DurationMS:    event.DurationMS,
+				BodyBytes:     auditBodyBytes(event),
+				Mode:          event.Mode,
+				Truncated:     event.Truncated,
+				Error:         event.Error,
+			}
+			if event.Summary != nil {
+				summary.MessageCount = event.Summary.MessageCount
+				summary.TotalTokens = event.Summary.TotalTokens
+			}
+			summaries = append(summaries, summary)
+		}
+		scanErr := scanner.Err()
+		_ = file.Close()
+		if scanErr != nil {
+			return fmt.Errorf("read audit file: %w", scanErr)
+		}
+		if lineCount > maxInspectLines {
+			break
+		}
+	}
+	for i, j := 0, len(summaries)-1; i < j; i, j = i+1, j-1 {
+		summaries[i], summaries[j] = summaries[j], summaries[i]
+	}
+	if size > 0 {
+		start := (page - 1) * size
+		if start > len(summaries) {
+			start = len(summaries)
+		}
+		end := start + size
+		if end > len(summaries) {
+			end = len(summaries)
+		}
+		summaries = summaries[start:end]
+	}
 	encoder := json.NewEncoder(w)
-	for line := 1; scanner.Scan(); line++ {
-		var event audit.Event
-		if err := json.Unmarshal(scanner.Bytes(), &event); err != nil {
-			return fmt.Errorf("decode audit line %d: %w", line, err)
-		}
-		summary := auditInspectSummary{
-			Timestamp:     event.Timestamp,
-			Event:         event.Event,
-			RequestID:     event.RequestID,
-			TraceID:       event.TraceID,
-			Path:          event.Path,
-			Client:        event.Client,
-			ExternalModel: event.ExternalModel,
-			Provider:      event.Provider,
-			UpstreamModel: event.UpstreamModel,
-			Status:        event.Status,
-			DurationMS:    event.DurationMS,
-			BodyBytes:     len(event.Body),
-			Error:         event.Error,
-		}
+	for _, summary := range summaries {
 		if err := encoder.Encode(summary); err != nil {
 			return fmt.Errorf("write audit summary: %w", err)
 		}
 	}
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("read audit file: %w", err)
-	}
 	return nil
+}
+
+func auditBodyBytes(event audit.Event) int {
+	if event.Preview != nil {
+		return event.Preview.Bytes
+	}
+	if event.Summary != nil {
+		if event.Summary.RequestBytes > 0 {
+			return event.Summary.RequestBytes
+		}
+		return event.Summary.ResponseBytes
+	}
+	return len(event.Body)
 }
 
 // buildDetectors builds the PII and content safety detectors used both by
@@ -360,8 +482,23 @@ func buildDetectors(cfg *config.Config) (audit.Detector, *audit.KeywordDetector,
 	return detector, contentSafetyDetector, nil
 }
 
-func buildAuditRecorder(cfg *config.Config, detector audit.Detector, contentSafetyDetector *audit.KeywordDetector) (audit.Recorder, error) {
-	if !cfg.Audit.Enabled {
+func buildIntentDetection(cfg *config.Config) (audit.IntentClassifier, audit.IntentPolicy, error) {
+	if !cfg.IntentDetection.Enabled || cfg.IntentDetection.Mode == string(config.IntentModeOff) {
+		return nil, nil, nil
+	}
+	classifier := audit.NewSidecarIntentClassifier(
+		cfg.IntentDetection.Endpoint,
+		time.Duration(cfg.IntentDetection.TimeoutMS)*time.Millisecond,
+	)
+	policy := audit.NewStaticIntentPolicy(
+		cfg.IntentDetection.BlockedLabels,
+		audit.IntentAction(cfg.IntentDetection.UnknownAction),
+	)
+	return classifier, policy, nil
+}
+
+func buildAuditRecorder(cfg *config.Config, logger *slog.Logger, detector audit.Detector, contentSafetyDetector *audit.KeywordDetector) (audit.Recorder, error) {
+	if cfg.Audit.ActiveMode() == config.AuditModeOff {
 		return audit.NoopRecorder{}, nil
 	}
 
@@ -378,12 +515,36 @@ func buildAuditRecorder(cfg *config.Config, detector audit.Detector, contentSafe
 		}
 	}
 
-	// Build base recorder
-	recorder, err := audit.NewJSONLRecorderWithOptions(cfg.Audit.Path, audit.JSONLRecorderOptions{
-		MaxFileBytes: cfg.Audit.MaxFileBytes,
-	}, encryptor)
+	cleanupOnStart := cfg.Audit.Retention.CleanupOnStart
+	options := audit.JSONLRecorderOptions{
+		Mode:            cfg.Audit.ActiveMode(),
+		ContentPolicy:   cfg.Audit.ContentPolicy,
+		PrefixMaxBytes:  cfg.Audit.PrefixMaxBytes,
+		MaxEventBytes:   cfg.Audit.Queue.MaxEventBytes,
+		QueueCapacity:   cfg.Audit.Queue.Capacity,
+		FileMaxBytes:    cfg.Audit.File.MaxBytes,
+		RotateInterval:  time.Duration(cfg.Audit.File.RotateIntervalMinute) * time.Minute,
+		RetentionTTL:    time.Duration(cfg.Audit.Retention.TTLHours) * time.Hour,
+		MaxTotalBytes:   cfg.Audit.Retention.MaxTotalBytes,
+		CleanupInterval: time.Duration(cfg.Audit.Retention.CleanupIntervalMinute) * time.Minute,
+		CleanupOnStart:  &cleanupOnStart,
+		FullModeTTL:     time.Duration(cfg.Audit.FullMode.TTLHours) * time.Hour,
+		RevertTo:        cfg.Audit.FullMode.RevertTo,
+		PIIAction:       audit.PIIDetectionAction(cfg.PIIDetection.Action),
+	}
+	if detector != nil {
+		options.Detector = detector
+	}
+	if contentSafetyDetector != nil {
+		options.ContentSafetyDetector = contentSafetyDetector
+		options.ContentSafetyAction = audit.ContentSafetyAction(cfg.ContentSafety.Action)
+	}
+
+	recorder, err := audit.NewJSONLRecorderWithOptions(cfg.Audit.Path, options, encryptor)
 	if err != nil {
-		return nil, err
+		// Q10：审计目录不可用时运行期降级 + 告警，不阻塞主链路。
+		logger.Error("audit directory unavailable, degrading to no-op audit recorder", "error", err, "path", cfg.Audit.Path)
+		return audit.NoopRecorder{}, nil
 	}
 	var wrapped audit.Recorder = recorder
 
@@ -400,6 +561,13 @@ func buildAuditRecorder(cfg *config.Config, detector audit.Detector, contentSafe
 	}
 
 	return wrapped, nil
+}
+
+func contentSafetyDetectorOption(detector *audit.KeywordDetector) audit.ContentSafetyDetector {
+	if detector == nil {
+		return nil
+	}
+	return detector
 }
 
 func loadEncryptionKey(keyEnv string) ([]byte, error) {
@@ -647,6 +815,16 @@ func fallbackRoutes(externalModel string, fallbacks []config.ModelFallbackConfig
 		})
 	}
 	return routes, nil
+}
+
+// dashboardAuthTokens 复用网关 API key 作为 Dashboard 读取端凭据。
+// 未配置 api_clients 时回退到顶层 api_key，与 NewServer 的凭据逻辑一致。
+func dashboardAuthTokens(cfg *config.Config) []string {
+	tokens := cfg.GatewayAPIKeys()
+	if len(tokens) == 0 && cfg.APIKey != "" {
+		tokens = []string{cfg.APIKey}
+	}
+	return tokens
 }
 
 func gatewayCredentials(cfg *config.Config) []middleware.AuthCredential {

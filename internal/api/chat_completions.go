@@ -30,6 +30,10 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	if !s.checkUserRateLimit(w, r, req.User) {
 		return
 	}
+	var ok bool
+	if r, ok = s.checkIntent(w, r, intentTextFromChatMessages(req.Messages)); !ok {
+		return
+	}
 	if err := req.Validate(); err != nil {
 		s.writeAuditedError(w, r, routes.ChatCompletionsPath, req.Model, err)
 		return
@@ -48,15 +52,16 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	externalModel := req.Model
-	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ChatCompletionsPath, externalModel)
-	requestEvent.Body = rawBody(req)
-	s.audit.Record(r.Context(), requestEvent)
-
-	if msg := s.gateRejections(r.Context(), requestEvent.Body); msg != "" {
+	requestBody := rawBody(req)
+	// 安全拦截先于审计落盘：被 reject 的请求不会写入请求体。
+	if msg := s.gateRejections(r.Context(), requestBody); msg != "" {
 		middleware.SetLogRoute(r.Context(), externalModel, "", "")
 		s.writeAuditedError(w, r, routes.ChatCompletionsPath, externalModel, compat.InvalidRequest(msg, ""))
 		return
 	}
+	requestEvent := s.auditBaseEvent(r, audit.EventRequest, routes.ChatCompletionsPath, externalModel)
+	requestEvent.Body = requestBody
+	s.recordAudit(r.Context(), requestEvent)
 
 	if req.Stream {
 		s.streamChatCompletion(w, r, route, externalModel, req)
@@ -77,7 +82,7 @@ func (s *Server) handleChatCompletions(w http.ResponseWriter, r *http.Request) {
 	responseEvent.UpstreamModel = upstreamModel
 	responseEvent.Status = http.StatusOK
 	responseEvent.Body = rawBody(resp)
-	s.audit.Record(r.Context(), responseEvent)
+	s.recordAudit(r.Context(), responseEvent)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(resp)
@@ -123,6 +128,7 @@ func (s *Server) streamChatCompletion(w http.ResponseWriter, r *http.Request, ro
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
+	agg := audit.NewStreamAggregator()
 	for {
 		chunk, err := stream.Next(ctx)
 		if err != nil {
@@ -133,7 +139,8 @@ func (s *Server) streamChatCompletion(w http.ResponseWriter, r *http.Request, ro
 				doneEvent.Provider = providerName
 				doneEvent.UpstreamModel = upstreamModel
 				doneEvent.Status = http.StatusOK
-				s.audit.Record(r.Context(), doneEvent)
+				agg.Apply(&doneEvent)
+				s.recordAudit(r.Context(), doneEvent)
 				return
 			}
 			if errors.Is(err, context.Canceled) {
@@ -141,7 +148,8 @@ func (s *Server) streamChatCompletion(w http.ResponseWriter, r *http.Request, ro
 				errorEvent.Provider = providerName
 				errorEvent.UpstreamModel = upstreamModel
 				errorEvent.Error = "context_canceled"
-				s.audit.Record(r.Context(), errorEvent)
+				agg.Apply(&errorEvent)
+				s.recordAudit(r.Context(), errorEvent)
 				return
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
@@ -151,7 +159,8 @@ func (s *Server) streamChatCompletion(w http.ResponseWriter, r *http.Request, ro
 				errorEvent.Provider = providerName
 				errorEvent.UpstreamModel = upstreamModel
 				errorEvent.Error = "context_deadline_exceeded"
-				s.audit.Record(r.Context(), errorEvent)
+				agg.Apply(&errorEvent)
+				s.recordAudit(r.Context(), errorEvent)
 				return
 			}
 			if canFallbackProviderError(err) {
@@ -163,21 +172,19 @@ func (s *Server) streamChatCompletion(w http.ResponseWriter, r *http.Request, ro
 			errorEvent.Provider = providerName
 			errorEvent.UpstreamModel = upstreamModel
 			errorEvent.Error = "stream_error"
-			s.audit.Record(r.Context(), errorEvent)
+			agg.Apply(&errorEvent)
+			s.recordAudit(r.Context(), errorEvent)
 			return
 		}
 		chunk.Model = externalModel
 		s.observeUsage(routes.ChatCompletionsPath, externalModel, providerName, clientFromContext(r.Context()), chunk.Usage, pricing)
-		chunkEvent := s.auditBaseEvent(r, audit.EventStreamChunk, routes.ChatCompletionsPath, externalModel)
-		chunkEvent.Provider = providerName
-		chunkEvent.UpstreamModel = upstreamModel
-		chunkEvent.Status = http.StatusOK
-		chunkEvent.Body = rawBody(chunk)
-		if s.recordStreamChunks {
-			s.audit.Record(r.Context(), chunkEvent)
+		if chunk.Usage != nil {
+			agg.AddUsage(chunk.Usage.PromptTokens, chunk.Usage.CompletionTokens, chunk.Usage.TotalTokens)
 		}
+		agg.AddChunk(len(rawBody(chunk)))
 		if err := writeSSE(w, chunk); err != nil {
 			s.logger.Debug("failed to write stream chunk", "error", err)
+			s.recordStreamAbort(r, routes.ChatCompletionsPath, externalModel, providerName, upstreamModel, "client_disconnect", agg)
 			return
 		}
 		flusher.Flush()

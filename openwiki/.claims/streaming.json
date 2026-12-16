@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:de98f512fb18b2f14fe1a1a2d3c22614e3fb0603254c10350f944c1df0ce6240",
+  "claims": [
+    {
+      "id": "claim_556a408df35a40ecb8fb38631c2fe8c4",
+      "statement": "流式响应使用 text/event-stream，每个事件以 data: 开头并以空行分隔，Chat Completions 正常结束时发送 [DONE]。",
+      "evidence": [
+        {
+          "resource": "repo://README.md#L237-L238",
+          "version": "repo-lines-v1:sha256:9370110c92f8926ee0a2c77a43adcc63ebbaa6592ea1695757f3f989b236c333:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZWY2NmE5ZjAxODIxMDQ4MWE2ZTNiMmM0OGIyNTlkOGFmNmFjNWM1YTA5NTk3MzZiYWEyNzVkZDgxZWE5YzY4YiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOWUyMjM5ZWZiNmMyZGIyZDdjMzUwZGMwOTEyZDAwMTBkNjVkOGQ0MjFkMDQyNmMzMjU2MWVmNDI0OGE0MzkzMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMGZmMjlhMmM4NTU1N2Q2NmVkZDIwMThjN2JmNmIxYTI2MDg1ZDhmOGYzZTAxYWNmYjg3N2FlYTAxMzllZTg1ZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjllMmUzYzRmMjM1ZGVmZmM1N2U1MGQwZDU0N2I2NzczYmI1YTFlZTBjZjQwYzlmYWU1NDhlNmZjNDgwZGQ4MSJ9"
+        },
+        {
+          "resource": "repo://openai-compatible-proxy-spec.md#L416-L446",
+          "version": "repo-lines-v1:sha256:61d59f753764ec959767ef8d09042753fa2c1da00b12547853802c4f6fb85411:eyJzZWxlY3RlZExpbmVDb3VudCI6MzEsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdmZThkNzYwZTY2YWYxOTcxYTdjMzk2YzMzMGE4MWUyNWMzZjIzMzA1ZTViMTExM2U4NGY1NzFiZjE3NTE2NWMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjAxYmE0NzE5YzgwYjZmZTkxMWIwOTFhN2MwNTEyNGI2NGVlZWNlOTY0ZTA5YzA1OGVmOGY5ODA1ZGFjYTU0NmIiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijg4MDkxOGFjNjQzMDcwNDAzMDA0MzI3OGFiYjE2NzAwMWM2ODM0M2ZjNWEzYWRmN2Y4MmI2MTY5NTI5Yjg0YWYiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjEyYTJlNDkzNjRmMDcwNTkxZDhkZmYxZjg5YWYyOTVhYmRjYTEzMWQxNGQ5M2ZjMTRlNTgyMDhiYjUyNTRiYmEifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_e7d7033356b043c99e1df7c17dc3f58a",
+      "statement": "SSE handler 必须检查 http.Flusher，不可用时应报错而不是静默降级。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L304-L304",
+          "version": "repo-lines-v1:sha256:5b87dc8aa6ac60d519d07c40fa704510313493f274aec3d7b5e77da8cbda24b6:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI4N2RjOGFhNmFjNjBkNTE5ZDA3YzQwZmE3MDQ1MTAzMTM0OTNmMjc0YWVjM2Q3YjVlNzdkYThjYmRhMjRiNiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNWI4N2RjOGFhNmFjNjBkNTE5ZDA3YzQwZmE3MDQ1MTAzMTM0OTNmMjc0YWVjM2Q3YjVlNzdkYThjYmRhMjRiNiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiZDVmMjQ2MWFmMTE2ZTc0MWNjYWVkYjczOGYwYzdkNWZmODdjMWFlNDM5NzBlMzZlODFlNGIwMTJiNWYxOTYzZCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNzMyMTY5ZDJlZjk2YzMyZWQ3ZGI2MzgzODk2MTEzMzU3MmY4M2ZlYmQwMzYxZGU3NDI3MmJjMDA3MDY0YzAzMyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_0f252731652f473ab3d679d89afff519",
+      "statement": "流式请求使用独立 stream timeout，不能被普通 request timeout 截断。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L299-L299",
+          "version": "repo-lines-v1:sha256:be0dcd96fdf32c5db61d8f2ab3f05240200f87bab9d51e1ab4e0d0bd482925d7:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiYmUwZGNkOTZmZGYzMmM1ZGI2MWQ4ZjJhYjNmMDUyNDAyMDBmODdiYWI5ZDUxZTFhYjRlMGQwYmQ0ODI5MjVkNyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYmUwZGNkOTZmZGYzMmM1ZGI2MWQ4ZjJhYjNmMDUyNDAyMDBmODdiYWI5ZDUxZTFhYjRlMGQwYmQ0ODI5MjVkNyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODliYWZjNzkwNGJhMzA2NzczYmI5MjAxODI5NWJjMTg2MzIxNDhhZGI1NDhmMGE4MzBkMDcwNTQ3MmQ3ZjE0MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOWIxN2U0ZmZjMDEwYjU1NTYyMzA0NWQ0ZDg2ODQ5OGVjNmQxNjFhZTNkODBiZDM4YzFkY2ZhMmNjZDVmNTgxMiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e32f03f0886f42c294fc051718a80453",
+      "statement": "Provider adapter 会校验上游流式成功响应的 Content-Type，并限制单个 SSE event 与单行大小。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L188-L192",
+          "version": "repo-lines-v1:sha256:7b961dba04d9de9c1eb60d4c68ab27f84068ec482500e42e537ace1dc222a704:eyJzZWxlY3RlZExpbmVDb3VudCI6NSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2E3NzkyZmI1YTdlMDM4ZjU0ZWMyMmVlNWIxOTg2N2JjMTNkZjY2YTdiOGJmOGQ0MDQ0NTFiOTg0MzExMzY3MSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMWQwMWVjMGMxYTRhODJjMzUwZWM2OTU1ZjIwYjgzYjkzNWY3OTgwNTIwOWY2MmVmYjEwOWMxOTEzMjBhYjY1MCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmYzNWI5ZDc3NDFlOTgzOTdlZDI2MjE0MGVjYmY1OGE4ZGViNDdhNWQ0MWVjM2UwODIwNDc4NTFiN2ZlNDQzYyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiMjVmNzQzMGNkNmM2NTFjMTk1MDEzM2M0YzU0Yzg1ZTBmNGJmMzhjNGM4ZjI0YTllNGQ5MDhjYzEzMzllYTdkZCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_9ad10f7a393449f2aa793f818cc5dcce",
+      "statement": "上游 SSE 解析支持 LF、CRLF 与 CR 三种行尾，CR 结束的行不等待后续字节。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L193-L193",
+          "version": "repo-lines-v1:sha256:70fdf53608b26e82568c7955204b49281b9d2c1c2223f1da05b0ffe876224712:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNzBmZGY1MzYwOGIyNmU4MjU2OGM3OTU1MjA0YjQ5MjgxYjlkMmMxYzIyMjNmMWRhMDViMGZmZTg3NjIyNDcxMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNzBmZGY1MzYwOGIyNmU4MjU2OGM3OTU1MjA0YjQ5MjgxYjlkMmMxYzIyMjNmMWRhMDViMGZmZTg3NjIyNDcxMiIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNjcwZjQ3ZDI0ODA1MjkwNTI3ZDdkZDVhMzVlZTM0YWU1MGQ0MjRmNTQ5MjAwNGRhZTIwMmIxOThkNmJjNTAxMCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjFhNjA5MDY1OWUwMjZhZDQ5OTUyNDkxZmIzZDQyZjAxMGZiMDc5YTNjMjdiZTMxMmI4YWM1MjlmYmI5YzhhYyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_a097dfc4e16d4d8f9644d2bf3e0ed48f",
+      "statement": "上游 SSE 解析拒绝未以空行结束的 event，按规范处理无冒号 field line，并忽略首行 UTF-8 BOM。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L194-L196",
+          "version": "repo-lines-v1:sha256:b1a6090659e026ad49952491fb3d42f010fb079a3c27be312b8ac529fbb9c8ac:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiNmJmY2NmZGRjOTk3MWJhYmJkNTU4ZGVmM2U2ZjQ4NmIxMzY0MzM1OTJmNzYyMWUzMGUwOGQ3MWFhYjkzM2IwMSIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNjZkNDcyODU3NmRkZjcyMTc0OWNhZjUwY2JiZTE0ZWY3YzA5N2QxNTY2MTYxZmMyNmY1Yzg4MDE2Nzg1ODkxOSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiODZlMzMwMGI0NmY1Yjg1NGUyOWIyZTFkMWQxNDUwY2UyNWQ3NTZlYjYzYjYyMTAzNWRmYzQxYTJiOWY2OWFiOSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiYjdiYjUzYjhhZmQ2ZjFhYzRmNzFiZDVmMzdjODBkOTc4MmMxMzk3M2Q3OWM3MDIxNGZlOTRjODM2MjFlMGQwNyJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_2a742b9b71bb4bc2b22154fc58abdec1",
+      "statement": "客户端断开或请求超时时 context 取消并关闭上游 stream；流式响应开始后的读取超时不会切换 provider，但会计入 provider failure。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L173-L173",
+          "version": "repo-lines-v1:sha256:2ba160869f66618df4faefa68c79766452bb1428af5d3924bc51109c998722dc:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMmJhMTYwODY5ZjY2NjE4ZGY0ZmFlZmE2OGM3OTc2NjQ1MmJiMTQyOGFmNWQzOTI0YmM1MTEwOWM5OTg3MjJkYyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiMmJhMTYwODY5ZjY2NjE4ZGY0ZmFlZmE2OGM3OTc2NjQ1MmJiMTQyOGFmNWQzOTI0YmM1MTEwOWM5OTg3MjJkYyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMmJkODZmYmQ2NjRkMjVjZDgyNjkwMDUyNGZiNmIwMzQ5OTc2OTUwY2UyYjNiZWM2MzMwYzVhOGM2YzdjYmEwZSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTcwZmJkYWRkMmJlYmUzYTBkMTUwNTIzMzcyOGIzYWFiYjVkNjA4MTBhNTRmNzAxMTcxYWUyMDQxYWFhYTRmMyJ9"
+        },
+        {
+          "resource": "repo://architecture/overview.md#L255-L256",
+          "version": "repo-lines-v1:sha256:a95061a39f9a56d1c864edf14cb1908a2f8890120dad00301e4ed8d3f97dce42:eyJzZWxlY3RlZExpbmVDb3VudCI6MiwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiN2Y0ZGVhNGY0ZTIyY2E2ZjYyM2IyMGI0MjZhYjI0MTM2NTkxMzEzZWUzOGU5ZTMyYjUzOTYzMTliOTg0N2EwZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNTcyYWNlNWVjZGJmYjFiMGI1NTM0OTYyODI5OGVjYTZjZmRlZTNhMzIwZDVhNjIwMzBkNGVlZWIxMmQ1YzY2NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYWM2ZWViNGNlYjQzZjQ4Y2E2YTk3NTZmOWY1NzFhZTE3ZmQ0YjI4ZDg4NWYzNjQzYTFiZDkyNWEyNDVlYjUzNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZDczZjNmM2NhOThlNWRkN2IyMDViNWY2OGMyYmUzNWVhMTA0MjQ5ODcxNTU1MDc0ZjEyZjU3NDIwMGE4OTAyOSJ9"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

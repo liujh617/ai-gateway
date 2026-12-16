@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"time"
+
+	"open-ai-gateway/internal/audit"
 )
 
 // LogReader reads and parses JSONL audit logs
@@ -21,25 +23,42 @@ type LogReader struct {
 
 // AuditLog represents a single audit log entry
 type AuditLog struct {
-	ID            string                 `json:"id"`
-	Event         string                 `json:"event"`
-	Timestamp     time.Time              `json:"timestamp"`
-	RequestID     string                 `json:"request_id"`
-	TraceID       string                 `json:"trace_id"`
-	Method        string                 `json:"method"`
-	Path          string                 `json:"path"`
-	Provider      string                 `json:"provider"`
-	Model         string                 `json:"model"`
-	StatusCode    int                    `json:"status_code"`
-	LatencyMs     int64                  `json:"duration_ms"`
-	Tokens        *TokenUsage            `json:"tokens,omitempty"`
-	PIIDetected   bool                   `json:"has_pii"`
-	PIITypes      []string               `json:"pii_types,omitempty"`
-	PIIAction     string                 `json:"pii_action,omitempty"`
-	Body          string                 `json:"body,omitempty"` // 截断的请求体摘要
+	ID          string      `json:"id"`
+	Event       string      `json:"event"`
+	Timestamp   time.Time   `json:"timestamp"`
+	RequestID   string      `json:"request_id"`
+	TraceID     string      `json:"trace_id"`
+	Method      string      `json:"method"`
+	Path        string      `json:"path"`
+	Provider    string      `json:"provider"`
+	Model       string      `json:"model"`
+	StatusCode  int         `json:"status_code"`
+	LatencyMs   int64       `json:"duration_ms"`
+	Tokens      *TokenUsage `json:"tokens,omitempty"`
+	PIIDetected bool        `json:"has_pii"`
+	PIITypes    []string    `json:"pii_types,omitempty"`
+	PIIAction   string      `json:"pii_action,omitempty"`
+	// Body 不再返回原文；字段保留仅用于旧前端兼容，始终为空。
+	Body          string                 `json:"body,omitempty"`
 	ContentSafety bool                   `json:"has_content_safety"`
 	Error         string                 `json:"error,omitempty"`
+	Mode          string                 `json:"mode,omitempty"`
+	Summary       *AuditLogSummary       `json:"summary,omitempty"`
+	Truncated     bool                   `json:"truncated,omitempty"`
 	Metadata      map[string]interface{} `json:"metadata,omitempty"`
+}
+
+// AuditLogSummary 是写入端生成的结构化摘要，不含原始正文。
+type AuditLogSummary struct {
+	MessageCount     int      `json:"message_count,omitempty"`
+	ToolNames        []string `json:"tool_names,omitempty"`
+	PromptTokens     int      `json:"prompt_tokens,omitempty"`
+	CompletionTokens int      `json:"completion_tokens,omitempty"`
+	TotalTokens      int      `json:"total_tokens,omitempty"`
+	RequestBytes     int      `json:"request_bytes,omitempty"`
+	ResponseBytes    int      `json:"response_bytes,omitempty"`
+	Stream           bool     `json:"stream,omitempty"`
+	ChunkCount       int      `json:"chunk_count,omitempty"`
 }
 
 // UnmarshalJSON 兼容审计 JSONL 文件中的 Event 格式（external_model/status/duration_ms）
@@ -58,10 +77,13 @@ func (l *AuditLog) UnmarshalJSON(data []byte) error {
 		PIIMatches    []struct {
 			Type string `json:"type"`
 		} `json:"pii_matches"`
-		PIIAction        string          `json:"pii_action"`
-		Body             json.RawMessage `json:"body"`
-		HasContentSafety bool            `json:"has_content_safety"`
-		Error            string          `json:"error"`
+		PIIAction        string           `json:"pii_action"`
+		Body             json.RawMessage  `json:"body"`
+		HasContentSafety bool             `json:"has_content_safety"`
+		Error            string           `json:"error"`
+		Mode             string           `json:"mode"`
+		Truncated        bool             `json:"truncated"`
+		Summary          *AuditLogSummary `json:"summary"`
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
@@ -83,12 +105,11 @@ func (l *AuditLog) UnmarshalJSON(data []byte) error {
 	l.PIIAction = raw.PIIAction
 	l.ContentSafety = raw.HasContentSafety
 	l.Error = raw.Error
-	// 只保留请求体摘要，避免占用过多内存
-	body := string(raw.Body)
-	if len(body) > 512 {
-		body = body[:512]
-	}
-	l.Body = body
+	l.Mode = raw.Mode
+	l.Truncated = raw.Truncated
+	l.Summary = raw.Summary
+	// 读取端永不返回原始 Body（即使旧文件里存在）。
+	l.Body = ""
 	return nil
 }
 
@@ -146,8 +167,8 @@ func ParseAuditLogFilter(r *http.Request) *AuditLogFilter {
 func NewLogReader(auditPath string, encryptionKey []byte, decrypt bool) (*LogReader, error) {
 	// Check if audit path exists
 	if _, err := os.Stat(auditPath); err != nil {
-		// Create directory if not exists
-		if err := os.MkdirAll(filepath.Dir(auditPath), 0755); err != nil {
+		// Create directory if not exists（审计目录 0700）
+		if err := os.MkdirAll(filepath.Dir(auditPath), 0o700); err != nil {
 			return nil, fmt.Errorf("create audit directory: %w", err)
 		}
 	}
@@ -159,56 +180,58 @@ func NewLogReader(auditPath string, encryptionKey []byte, decrypt bool) (*LogRea
 	}, nil
 }
 
-// ListLogs returns a paginated list of audit logs
+// ListLogs returns a paginated list of audit logs, scanning active file and shards.
 func (lr *LogReader) ListLogs(ctx context.Context, filter *AuditLogFilter) ([]*AuditLog, int, error) {
-	file, err := os.Open(lr.auditPath)
+	files, err := audit.AuditFiles(lr.auditPath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return []*AuditLog{}, 0, nil
 		}
-		return nil, 0, fmt.Errorf("open audit file: %w", err)
+		return nil, 0, fmt.Errorf("list audit files: %w", err)
 	}
-	defer file.Close()
-
+	const maxScannedLines = 200000
 	var logs []*AuditLog
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024) // 支持最大 16MB 的审计行
 	lineNum := 0
-
-	for scanner.Scan() {
-		lineNum++
-		line := scanner.Text()
-
-		var log AuditLog
-		if err := json.Unmarshal([]byte(line), &log); err != nil {
-			// Skip malformed lines
-			continue
+	for _, path := range files {
+		file, openErr := os.Open(path)
+		if openErr != nil {
+			if os.IsNotExist(openErr) {
+				continue
+			}
+			return nil, 0, fmt.Errorf("open audit file: %w", openErr)
 		}
-
-		// Apply filters
-		if !lr.matchesFilter(&log, filter) {
-			continue
-		}
-
-		// Decrypt body if needed
-		if lr.decrypt {
-			// TODO: Decrypt body_encrypted field
-		}
-
-		logs = append(logs, &log)
-
-		// Check context cancellation
-		if lineNum%1000 == 0 {
-			select {
-			case <-ctx.Done():
-				return nil, 0, ctx.Err()
-			default:
+		scanner := bufio.NewScanner(file)
+		scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+		for scanner.Scan() {
+			lineNum++
+			if lineNum > maxScannedLines {
+				break
+			}
+			var log AuditLog
+			if err := json.Unmarshal(scanner.Bytes(), &log); err != nil {
+				continue
+			}
+			if !lr.matchesFilter(&log, filter) {
+				continue
+			}
+			logs = append(logs, &log)
+			if lineNum%1000 == 0 {
+				select {
+				case <-ctx.Done():
+					_ = file.Close()
+					return nil, 0, ctx.Err()
+				default:
+				}
 			}
 		}
-	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, 0, fmt.Errorf("scan audit file: %w", err)
+		scanErr := scanner.Err()
+		_ = file.Close()
+		if scanErr != nil {
+			return nil, 0, fmt.Errorf("scan audit file: %w", scanErr)
+		}
+		if lineNum > maxScannedLines {
+			break
+		}
 	}
 
 	// 时间倒序：最新的记录在前
@@ -332,65 +355,53 @@ func (lr *LogReader) ListRequests(ctx context.Context, filter *AuditLogFilter) (
 
 // GetRequestEvents returns all audit events for a request, in file order
 func (lr *LogReader) GetRequestEvents(ctx context.Context, requestID string) ([]AuditLog, error) {
-	file, err := os.Open(lr.auditPath)
+	files, err := audit.AuditFiles(lr.auditPath)
 	if err != nil {
-		return nil, fmt.Errorf("open audit file: %w", err)
+		return nil, fmt.Errorf("list audit files: %w", err)
 	}
-	defer file.Close()
-
 	var events []AuditLog
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024) // 支持最大 16MB 的审计行
-	for scanner.Scan() {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+	for _, path := range files {
+		file, openErr := os.Open(path)
+		if openErr != nil {
+			if os.IsNotExist(openErr) {
+				continue
+			}
+			return nil, fmt.Errorf("open audit file: %w", openErr)
 		}
-		var log AuditLog
-		if err := json.Unmarshal(scanner.Bytes(), &log); err != nil {
-			continue
+		scanner := bufio.NewScanner(file)
+		scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+		for scanner.Scan() {
+			if ctx.Err() != nil {
+				_ = file.Close()
+				return nil, ctx.Err()
+			}
+			var log AuditLog
+			if err := json.Unmarshal(scanner.Bytes(), &log); err != nil {
+				continue
+			}
+			if log.RequestID == requestID {
+				events = append(events, log)
+			}
 		}
-		if log.RequestID == requestID {
-			events = append(events, log)
+		scanErr := scanner.Err()
+		_ = file.Close()
+		if scanErr != nil {
+			return nil, fmt.Errorf("scan audit file: %w", scanErr)
 		}
-	}
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("scan audit file: %w", err)
 	}
 	return events, nil
 }
 
 // GetLogDetail returns a single audit log by request ID
 func (lr *LogReader) GetLogDetail(ctx context.Context, requestID string) (*AuditLog, error) {
-	file, err := os.Open(lr.auditPath)
+	events, err := lr.GetRequestEvents(ctx, requestID)
 	if err != nil {
-		return nil, fmt.Errorf("open audit file: %w", err)
+		return nil, err
 	}
-	defer file.Close()
-
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024) // 支持最大 16MB 的审计行
-	for scanner.Scan() {
-		line := scanner.Text()
-
-		var log AuditLog
-		if err := json.Unmarshal([]byte(line), &log); err != nil {
-			continue
-		}
-
-		if log.RequestID == requestID {
-			// Decrypt body if needed
-			if lr.decrypt {
-				// TODO: Decrypt body_encrypted field
-			}
-			return &log, nil
-		}
+	if len(events) == 0 {
+		return nil, fmt.Errorf("audit log not found: %s", requestID)
 	}
-
-	if err := scanner.Err(); err != nil {
-		return nil, fmt.Errorf("scan audit file: %w", err)
-	}
-
-	return nil, fmt.Errorf("audit log not found: %s", requestID)
+	return &events[0], nil
 }
 
 // matchesFilter checks if a log entry matches the filter criteria

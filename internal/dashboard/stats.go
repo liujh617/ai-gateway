@@ -99,9 +99,12 @@ func NewStatsCollector(logReader *LogReader) *StatsCollector {
 	}
 }
 
-// GetSummary returns overall gateway statistics
+// GetSummary returns overall gateway statistics（按请求级最终事件聚合，避免 request+response 重复计数）。
 func (sc *StatsCollector) GetSummary(ctx context.Context) (*SummaryStats, error) {
-	// Get all logs for aggregation
+	requests, _, err := sc.logReader.ListRequests(ctx, &AuditLogFilter{Page: 1, Size: 100000})
+	if err != nil {
+		return nil, err
+	}
 	logs, _, err := sc.logReader.ListLogs(ctx, &AuditLogFilter{Page: 1, Size: 100000})
 	if err != nil {
 		return nil, err
@@ -132,50 +135,46 @@ func (sc *StatsCollector) GetSummary(ctx context.Context) (*SummaryStats, error)
 	providerStats := make(map[string]*ProviderStats)
 	modelStats := make(map[string]*ModelStats)
 
-	for _, log := range logs {
+	for _, request := range requests {
 		stats.TotalRequests++
-
 		switch {
-		case log.StatusCode >= 200 && log.StatusCode < 400:
+		case request.StatusCode >= 200 && request.StatusCode < 400:
 			stats.SuccessRequests++
-		case log.StatusCode > 0:
+		case request.StatusCode > 0:
 			stats.FailedRequests++
 		}
-
-		if log.Timestamp.After(today) {
+		if request.Timestamp.After(today) {
 			stats.TodayRequests++
 		}
-		if log.Timestamp.After(week) {
+		if request.Timestamp.After(week) {
 			stats.WeekRequests++
 		}
-		if log.Timestamp.After(month) {
+		if request.Timestamp.After(month) {
 			stats.MonthRequests++
 		}
+		if request.Provider != "" {
+			if _, exists := providerStats[request.Provider]; !exists {
+				providerStats[request.Provider] = &ProviderStats{Name: request.Provider}
+			}
+			providerStats[request.Provider].Count++
+			providerStats[request.Provider].Latency += request.DurationMS
+		}
+		if request.Model != "" {
+			if _, exists := modelStats[request.Model]; !exists {
+				modelStats[request.Model] = &ModelStats{Name: request.Model}
+			}
+			modelStats[request.Model].Count++
+			modelStats[request.Model].Latency += request.DurationMS
+		}
+	}
 
+	// PII / 内容安全统计仍按事件级明细累计（类型信息在 request 事件上）。
+	for _, log := range logs {
 		if log.PIIDetected {
 			stats.PIISummary.TotalViolations++
 		}
-
 		if log.ContentSafety {
 			stats.ContentSummary.TotalViolations++
-		}
-
-		// Aggregate provider stats
-		if log.Provider != "" {
-			if _, exists := providerStats[log.Provider]; !exists {
-				providerStats[log.Provider] = &ProviderStats{Name: log.Provider}
-			}
-			providerStats[log.Provider].Count++
-			providerStats[log.Provider].Latency += log.LatencyMs
-		}
-
-		// Aggregate model stats
-		if log.Model != "" {
-			if _, exists := modelStats[log.Model]; !exists {
-				modelStats[log.Model] = &ModelStats{Name: log.Model}
-			}
-			modelStats[log.Model].Count++
-			modelStats[log.Model].Latency += log.LatencyMs
 		}
 	}
 
@@ -240,7 +239,8 @@ func (sc *StatsCollector) GetPIIViolations(ctx context.Context, filter *PIIViola
 			Type:      strings.Join(log.PIITypes, ","),
 			Action:    log.PIIAction,
 			RequestID: log.RequestID,
-			Sample:    log.Body,
+			// 读取端只返回结构化摘要，不返回原文或明文 PII 样本。
+			Sample: "",
 		})
 	}
 

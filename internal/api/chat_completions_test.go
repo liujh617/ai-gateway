@@ -9,6 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -75,8 +77,12 @@ func TestAuditChatCompletionsNonStream(t *testing.T) {
 	if events[0].ExternalModel != "test-model" || events[0].Client != "default" {
 		t.Fatalf("request audit labels = %#v", events[0])
 	}
-	if !strings.Contains(string(events[0].Body), `"messages"`) {
-		t.Fatalf("request body = %s", events[0].Body)
+	// 默认 summary：请求 Body 不落原始 "messages"，只保留结构化摘要。
+	if strings.Contains(string(events[0].Body), `"messages"`) {
+		t.Fatalf("request body should not contain raw messages: %s", events[0].Body)
+	}
+	if events[0].Summary == nil || events[0].Summary.MessageCount != 1 || events[0].Summary.Model != "test-model" {
+		t.Fatalf("request summary = %#v", events[0].Summary)
 	}
 	if events[1].Event != audit.EventResponse || events[1].Status != http.StatusOK {
 		t.Fatalf("response audit = %#v", events[1])
@@ -84,8 +90,107 @@ func TestAuditChatCompletionsNonStream(t *testing.T) {
 	if events[1].Provider != "fake-provider" || events[1].UpstreamModel != "upstream-test-model" {
 		t.Fatalf("response route labels = %#v", events[1])
 	}
-	if !strings.Contains(string(events[1].Body), `"choices"`) {
-		t.Fatalf("response body = %s", events[1].Body)
+	// 默认 summary：响应 Body 不落原始 "choices"。
+	if strings.Contains(string(events[1].Body), `"choices"`) {
+		t.Fatalf("response body should not contain raw choices: %s", events[1].Body)
+	}
+	if events[1].Summary == nil || events[1].Summary.ResponseBytes == 0 {
+		t.Fatalf("response summary = %#v", events[1].Summary)
+	}
+}
+
+func TestAuditDoesNotRecordRequestBodyForRejectedRequest(t *testing.T) {
+	rec := &memoryAuditRecorder{}
+	handler := newTestHandlerWithOptions(fake.New(), api.Options{
+		Audit:              rec,
+		PIIDetector:        audit.NewRegexDetector(),
+		PIIDetectionAction: audit.PIIActionReject,
+	})
+	body := `{"model":"test-model","messages":[{"role":"user","content":"call me at 13812345678"}]}`
+
+	rr := doJSON(handler, body, true)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
+	}
+	for _, event := range rec.Events() {
+		if event.Event == audit.EventRequest {
+			t.Fatalf("rejected request must not be audited before gating: %#v", event)
+		}
+		if strings.Contains(string(event.Body), "13812345678") {
+			t.Fatalf("rejected request leaked plaintext body: %s", event.Body)
+		}
+	}
+}
+
+// 审计不可用时安全拦截仍必须生效。
+func TestSecurityGateIndependentOfAudit(t *testing.T) {
+	handler := newTestHandlerWithOptions(fake.New(), api.Options{
+		Audit:              audit.NoopRecorder{},
+		PIIDetector:        audit.NewRegexDetector(),
+		PIIDetectionAction: audit.PIIActionReject,
+	})
+	body := `{"model":"test-model","messages":[{"role":"user","content":"call me at 13812345678"}]}`
+
+	rr := doJSON(handler, body, true)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
+	}
+}
+
+// 真实 JSONL 审计管线（非 memory recorder）不得 panic，且默认不落原文。
+func TestChatCompletionsWithJSONLAuditPipeline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "audit", "agent.jsonl")
+	rec, err := audit.NewJSONLRecorder(path)
+	if err != nil {
+		t.Fatalf("NewJSONLRecorder: %v", err)
+	}
+	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: rec, AuditMode: audit.ModeSummary})
+	body := `{"model":"test-model","messages":[{"role":"user","content":"hello"}]}`
+
+	rr := doJSON(handler, body, true)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
+	}
+	if err := rec.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read audit file: %v", err)
+	}
+	if strings.Contains(string(raw), `"messages"`) || strings.Contains(string(raw), `"choices"`) {
+		t.Fatalf("audit file contains raw body: %s", raw)
+	}
+}
+
+// 客户端断开（context 取消）也必须留下一条最终审计事件。
+func TestSSEAbortRecordsFinalEvent(t *testing.T) {
+	rec := &memoryAuditRecorder{}
+	handler := newTestHandlerWithOptions(&delayedStreamProvider{}, api.Options{Audit: rec})
+	body := `{"model":"test-model","stream":true,"messages":[{"role":"user","content":"hello"}]}`
+
+	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", bytes.NewBufferString(body))
+	req.Header.Set("Authorization", "Bearer "+testAPIKey)
+	req.Header.Set("Content-Type", "application/json")
+	ctx, cancel := context.WithCancel(req.Context())
+	cancel()
+	req = req.WithContext(ctx)
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+
+	found := false
+	for _, event := range rec.Events() {
+		if event.Event == audit.EventError && event.Error == "context_canceled" {
+			found = true
+			if event.Summary == nil || !event.Summary.Stream {
+				t.Fatalf("abort summary = %#v", event.Summary)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("missing abort audit event: %#v", rec.Events())
 	}
 }
 
@@ -115,6 +220,7 @@ func TestChatCompletionsStreamOK(t *testing.T) {
 
 func TestAuditChatCompletionsStream(t *testing.T) {
 	rec := &memoryAuditRecorder{}
+	// RecordStreamChunks 已废弃：即使旧配置开启，也只落一条最终事件。
 	handler := newTestHandlerWithOptions(fake.New(), api.Options{Audit: rec, RecordStreamChunks: true})
 	body := `{"model":"test-model","stream":true,"messages":[{"role":"user","content":"hello"}]}`
 
@@ -124,31 +230,31 @@ func TestAuditChatCompletionsStream(t *testing.T) {
 		t.Fatalf("status = %d, body = %s", rr.Code, rr.Body.String())
 	}
 	events := rec.Events()
-	var requestSeen, chunkSeen, doneSeen bool
+	var requestSeen, doneSeen, chunkSeen bool
 	for _, event := range events {
 		switch event.Event {
 		case audit.EventRequest:
 			requestSeen = true
-			if !strings.Contains(string(event.Body), `"stream":true`) {
-				t.Fatalf("request body = %s", event.Body)
+			if len(event.Body) != 0 {
+				t.Fatalf("request body should be empty, got %s", event.Body)
 			}
 		case audit.EventStreamChunk:
 			chunkSeen = true
-			if event.Provider != "fake-provider" || event.UpstreamModel != "upstream-test-model" {
-				t.Fatalf("chunk route labels = %#v", event)
-			}
-			if !strings.Contains(string(event.Body), `"choices"`) {
-				t.Fatalf("chunk body = %s", event.Body)
-			}
 		case audit.EventStreamDone:
 			doneSeen = true
 			if event.Status != http.StatusOK || event.Provider != "fake-provider" {
 				t.Fatalf("done audit = %#v", event)
 			}
+			if event.Summary == nil || !event.Summary.Stream {
+				t.Fatalf("done summary = %#v", event.Summary)
+			}
 		}
 	}
-	if !requestSeen || !chunkSeen || !doneSeen {
+	if !requestSeen || !doneSeen {
 		t.Fatalf("events = %#v", events)
+	}
+	if chunkSeen {
+		t.Fatalf("stream chunks must not be audited: %#v", events)
 	}
 }
 
@@ -332,8 +438,9 @@ func TestAuditChatCompletionsValidationError(t *testing.T) {
 	if events[0].Path != "/v1/chat/completions" || events[0].ExternalModel != "test-model" {
 		t.Fatalf("error audit labels = %#v", events[0])
 	}
-	if !strings.Contains(string(events[0].Body), `"error"`) {
-		t.Fatalf("error body = %s", events[0].Body)
+	// 错误事件只记录结构化摘要，不落错误正文。
+	if len(events[0].Body) != 0 {
+		t.Fatalf("error body should be empty, got %s", events[0].Body)
 	}
 }
 
@@ -1418,8 +1525,11 @@ func TestAuditEmbeddings(t *testing.T) {
 	if events[0].Event != audit.EventRequest || events[0].Path != "/v1/embeddings" {
 		t.Fatalf("request audit = %#v", events[0])
 	}
-	if !strings.Contains(string(events[0].Body), `"input"`) {
-		t.Fatalf("request body = %s", events[0].Body)
+	if strings.Contains(string(events[0].Body), `"input"`) {
+		t.Fatalf("request body should not contain raw input: %s", events[0].Body)
+	}
+	if events[0].Summary == nil || events[0].Summary.Model != "test-model" {
+		t.Fatalf("request summary = %#v", events[0].Summary)
 	}
 	if events[1].Event != audit.EventResponse || events[1].Status != http.StatusOK {
 		t.Fatalf("response audit = %#v", events[1])
@@ -1427,8 +1537,8 @@ func TestAuditEmbeddings(t *testing.T) {
 	if events[1].Provider != "fake-provider" || events[1].UpstreamModel != "upstream-test-model" {
 		t.Fatalf("response route labels = %#v", events[1])
 	}
-	if !strings.Contains(string(events[1].Body), `"embedding"`) {
-		t.Fatalf("response body = %s", events[1].Body)
+	if strings.Contains(string(events[1].Body), `"embedding"`) {
+		t.Fatalf("response body should not contain raw embedding: %s", events[1].Body)
 	}
 }
 

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:25677e3e8187db5a8147765f485092d7b65f1cb29016ea63cb7d1dbe5f760307",
+  "claims": [
+    {
+      "id": "claim_93339eff3eb048a98e07071f93ada73a",
+      "statement": "错误响应统一序列化为包含 message、type、param、code 四字段的 error 对象。",
+      "evidence": [
+        {
+          "resource": "repo://internal/compat/errors.go#L17-L26",
+          "version": "repo-lines-v1:sha256:59fe05d74b31ed09f8926b502333818d141bf58a2bde14c26cae746015b80308:eyJzZWxlY3RlZExpbmVDb3VudCI6MTAsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6ImFiYzgxMDg4MWU2NWVjMTI3ZjQ0MmU5YjdjNDZhNDdlZjJlNjk1YTRjNmNhZjU4NWI2OTAwMzM1YTI0NDMzYjAiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQxMmNhMzQ1Y2NmNzViZjljMDgwNmJjZTY5NWJlOGRlODA4Yjc5OTg0MjUxYTdhNTRkMjAyY2Y2MTAxZGQ0NTEiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6Ijc1NjE0ODUwZTcyOWE1NzBhMGQ3NTA1ZWI1N2RhZjY4YWI4NGVkZjEwYzYyZDg0ZWRlNzU1Njg3ZWIyOGNlYjMiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjZiMTQ0ODhiYzU0ZTVmNDdkOGJmYjVmMmYxNjBhMDNkMGRjMGUyNTNlOTVkMzM2N2FiNmIxNzNhYWUzMDUxODUifQ"
+        },
+        {
+          "resource": "repo://openai-compatible-proxy-spec.md#L89-L102",
+          "version": "repo-lines-v1:sha256:79fc7d1789abff075223f4d0a98fb4a9e0372e63d56a623565d68b8d3293f2e4:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdkZTUyODk0NTBkYWQyNWJhMGY2NWI4YTI4NGIyOTVhYzAzOTNhOGMyZTFkNjU3ZTE2Y2UwNTRkZGQ0OTFkZDMiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjQ3YzA2YzU2MWQ1YzMyNzM0MzY4NTI2OGE0NmIzMzkxZjM5OThlZWU4OTBkMmJlNTFmMGQyMWNjNGE1M2FlNmQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImFiNmQxNDI1NTQ5Y2ViM2Q0NDhkMTBmOGI3ZWJjY2M0ZDI1MWMyMmRlZDgyOGY0ZmQwNWUxOWNlYzMyYzQ4NjQiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjozLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6IjljODQ3MGM0MjcxZjZhNzlkMjc4NWIzOTUxYTcwMzg0ZDgxODhhMzU4ZmY1Y2I4MzU3YTRkMDdlYzU0NjBkZTcifQ"
+        }
+      ]
+    },
+    {
+      "id": "claim_494d15f9a48b42ec8bcf463e9f73c803",
+      "statement": "鉴权失败返回 401，错误类型为 authentication_error。",
+      "evidence": [
+        {
+          "resource": "repo://internal/compat/errors.go#L41-L43",
+          "version": "repo-lines-v1:sha256:cddc505d55ca7b0de7afdd0c4dfe6ce442de9ddec51587208225dc4c21f5baf1:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiMGNkZjdmODllNjU1NmYwMTY4M2QwNTAxODdmMzdmMjg3YWU5YTZjNTZmNzhmYzVhODljNDNhZDA0ZDdjOTcyMiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYzczMDE2NWZjMzQ2NGZjZGZmYTJhNTg3ZWMyYjM5NThhOTcyMGM0NGZiMjNhNzJlOWUzOGMxYTRiYmQ2ZjE3MCIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiZjNjMjU5NDA0YzVjOGYyM2JiNTAyZTU1MTFjMTNlNTBhYWNjYWUwYjVmZTMyMjQ3Nzk1ODdkMTRjMDIzNjY0NCJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_4d1537a772604ee7bff33a3139829649",
+      "statement": "模型不存在时返回 404，并将 param 设为 model。",
+      "evidence": [
+        {
+          "resource": "repo://internal/compat/errors.go#L45-L47",
+          "version": "repo-lines-v1:sha256:09ddf3ba542312dc9991e53a0645aab7cf09b8efa938ab3c9798f47ee9c3681c:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZGM4Y2ZiN2JkMDEwZjhlOTNhMGUyNDgyZjUyMWVkNmM1NjY4NWVhZjk1NDY1MTE0YzFiYzUwZTRlZjc3YWRmNCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNzU4NWQ2ZjEzNzFmM2FiMjEwOGJkZDhlM2IxOTQ4MmJkZWY1NGNlNDU3M2UyZTY3NDJiZTEyODJjNWJiZTRhNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmQ5NmJjYTY3MDliZjlkZmU4YmU1OTE1ZWNmYTk2NmU5NzQ1M2RhZGQ3MGRmYTM3MGY5YWRlZTI2YzczNWI1YiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_22cbef63c95149fa89a62be728ec1c9d",
+      "statement": "网关侧限流返回 429，错误类型为 rate_limit_error。",
+      "evidence": [
+        {
+          "resource": "repo://internal/compat/errors.go#L61-L63",
+          "version": "repo-lines-v1:sha256:03358d3a160b473c99b59be0190ca429bd99e181b3c3cde0354c11fef9e8f81e:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOWVkMTU0MDRkMWYyNjRmZWNjOWQxYzY5ZjYwNWJkYWM3YTJlMDBhZmZhMjE4NDEwYTYyYmE1ZWVhNGY0YTI1MyIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiNDEyY2EzNDVjY2Y3NWJmOWMwODA2YmNlNjk1YmU4ZGU4MDhiNzk5ODQyNTFhN2E1NGQyMDJjZjYxMDFkZDQ1MSIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiYjdhYTJlNjJjYTBlYTk2ZjdhMzhhZWU4NWFlMTg2OTE3ZTNmYmQzMTE1YWVkYTY3M2ZmZWNiNTVhOWQzZmIwNyIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiOTQzNDhlNTNlZmNkNTg5ZjQwZWJlZGFkZjIyNjY0M2Q3ZjM0NDhhZTkxOGI1OGY4MmRlN2UzMzUxZjcxNGI5MiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_cbba8ccbe2d04f1083ba45ff054bab7f",
+      "statement": "provider 超时映射为 504 server_error，上游 5xx 映射为 502。",
+      "evidence": [
+        {
+          "resource": "repo://openai-compatible-proxy-spec.md#L117-L123",
+          "version": "repo-lines-v1:sha256:26e22fa31bd542fc82672ddae4435fc9645df1d079baf50de2e8192d5242b1b9:eyJzZWxlY3RlZExpbmVDb3VudCI6NywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiZDUzYzA2M2RiYzdiMDliZGU2M2EwMmIwMmRlNzBlZWIyZTU2ODc3ZDc0YmY2NzcxZGNlNTliNjM1ODhmYjg3NCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNmVlNThiZTFmNmNlMDQ3ZmZhNjY4MjYyNjg1MTI2N2Y3ZjZkOTIzMjUwMGUzZWQ4MzI4ODQ5MTQ0ZmUzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNWUyYjgyNjRlMzVkMTEzMDNhNjAwNDdlZWNjNGQ2MGJmYTc1MmE4OWVjNDVmMTRhOTU1YjMwM2YxMzRiYzMxYiIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmRjNWQyOWFhYjk5YzVmOWI3MmMyMmFiYWZmOTQ2ZjczNDdkY2IyOGE3MTcwZWI1NGFjNmM1MmJkNDQ1ZTVkNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_3c3af74d122c4e888d62f974ade98379",
+      "statement": "仅当上游错误为 application/json、体积受限且为单个 JSON 值时，网关才采用上游错误字段。",
+      "evidence": [
+        {
+          "resource": "repo://openai-compatible-proxy-spec.md#L123-L123",
+          "version": "repo-lines-v1:sha256:99f6ee58be1f6ce047ffa6682626851267f7f6d9232500e3ed8328849144fe3d:eyJzZWxlY3RlZExpbmVDb3VudCI6MSwiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNmVlNThiZTFmNmNlMDQ3ZmZhNjY4MjYyNjg1MTI2N2Y3ZjZkOTIzMjUwMGUzZWQ4MzI4ODQ5MTQ0ZmUzZCIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiOTlmNmVlNThiZTFmNmNlMDQ3ZmZhNjY4MjYyNjg1MTI2N2Y3ZjZkOTIzMjUwMGUzZWQ4MzI4ODQ5MTQ0ZmUzZCIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiMzVlOTVkMjY2NDJjZGUxMTQ1MWMyNzkwMmU1OWI3NDMxN2U4Y2NlYmYxZTc2ZmY0NzkwZmY4MGNmNTc1YTIxYSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNmRjNWQyOWFhYjk5YzVmOWI3MmMyMmFiYWZmOTQ2ZjczNDdkY2IyOGE3MTcwZWI1NGFjNmM1MmJkNDQ1ZTVkNSJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e147b372a7e448f5b674650951771d2f",
+      "statement": "未知受保护路由先鉴权再判 404；已知路由的不支持 method 先鉴权再返回 405 并设置 Allow。",
+      "evidence": [
+        {
+          "resource": "repo://openai-compatible-proxy-spec.md#L127-L129",
+          "version": "repo-lines-v1:sha256:a7a686e881000a3f52e553ebc68b4ab7b1b52caed3b4e182203894564e4ddb2a:eyJzZWxlY3RlZExpbmVDb3VudCI6MywiZmlyc3RTZWxlY3RlZExpbmVIYXNoIjoiM2E2ZDc3MmRjYmQwNzcwNTc3MTRkMWFjOGMzMTZkMjM4MjMzNzY3N2EzMDdlYzRkNWI3YjJhNzM5YmI0OWI4MiIsImxhc3RTZWxlY3RlZExpbmVIYXNoIjoiYThiMWRmNzIyNDJlYmU1OTQ0MTA2MzJjMDQ5NzE4NGZkMTQ0MmNlNTMxMWEyN2NmNzdlNDM2NzcyMmIzNjQ4NyIsInByZWNlZGluZ0NvbnRleHRMaW5lQ291bnQiOjMsInByZWNlZGluZ0NvbnRleHRIYXNoIjoiNmRjNWQyOWFhYjk5YzVmOWI3MmMyMmFiYWZmOTQ2ZjczNDdkY2IyOGE3MTcwZWI1NGFjNmM1MmJkNDQ1ZTVkNSIsImZvbGxvd2luZ0NvbnRleHRMaW5lQ291bnQiOjMsImZvbGxvd2luZ0NvbnRleHRIYXNoIjoiNTljZGU2NWQ4ZWQ2ZDgzMTBmMjdkYzkzMjQzYmU3YTAwODY5NmZiMzhiYzdjY2U2ZWQyYTQ5MTZlZjg5NGUyYiJ9"
+        }
+      ]
+    },
+    {
+      "id": "claim_e03cd6296f604fdf813664f7a3c42425",
+      "statement": "路由、方法、公开访问属性与 Allow 判断集中由 internal/routes 提供，并被鉴权和 path 归一化复用。",
+      "evidence": [
+        {
+          "resource": "repo://architecture/overview.md#L294-L307",
+          "version": "repo-lines-v1:sha256:8646656c5d584e2c812e85fe51e25d66fd95304fd2cdc1b97443fcb234e7705b:eyJzZWxlY3RlZExpbmVDb3VudCI6MTQsImZpcnN0U2VsZWN0ZWRMaW5lSGFzaCI6IjdlNWQ4MDJjZjY0ZDVkMTM1MDNjZGU5N2Q4ODNkNzY0ZjVmYjgyOGNjNjEzNzk4MDQ4OGFmZWE3ZWY3YmFiYmIiLCJsYXN0U2VsZWN0ZWRMaW5lSGFzaCI6IjI4NjA4ZmQ0ODNiODRmNjcxMzNmMGM5YWQ1N2Q3Mjg2OTRmNzMwNDBkYjAzZDJiOGY2MjI5ZDc0M2Q2NWU2ZjQiLCJwcmVjZWRpbmdDb250ZXh0TGluZUNvdW50IjozLCJwcmVjZWRpbmdDb250ZXh0SGFzaCI6ImMzZDNhMWVlZTNkZTBkODA0ZmY2ZDliNDQ0ZTdhYjcxMWRjZGY3MzM1ZjMzMDhjYmZlYzZjMjllODZlZTRiZjkiLCJmb2xsb3dpbmdDb250ZXh0TGluZUNvdW50IjowLCJmb2xsb3dpbmdDb250ZXh0SGFzaCI6ImUzYjBjNDQyOThmYzFjMTQ5YWZiZjRjODk5NmZiOTI0MjdhZTQxZTQ2NDliOTM0Y2E0OTU5OTFiNzg1MmI4NTUifQ"
+        },
+        {
+          "resource": "repo://internal/routes/routes.go",
+          "version": "repo-file-v1:sha256:f655311a15eb36d9487fdc2da6d91ac8440135ea5ae0d8e82b742fce67945fbd"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.5.1",
+    "at": "2026-12-13T08:34:51.719Z"
+  }
+}

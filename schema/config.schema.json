@@ -67,6 +67,9 @@
     "audit": {
       "$ref": "#/$defs/audit"
     },
+    "intent_detection": {
+      "$ref": "#/$defs/intent_detection"
+    },
     "rate_limit": {
       "$ref": "#/$defs/global_rate_limit"
     },
@@ -147,12 +150,108 @@
     },
     "audit": {
       "type": "object",
-      "description": "Local JSONL audit capture for agent research. Disabled by default and may record full request and response bodies when enabled.",
+      "description": "Local JSONL audit capture. Modes: off, metadata, summary (default), full. Defaults are privacy-minimizing: no raw prompts/responses, bounded retention.",
       "additionalProperties": false,
       "properties": {
         "enabled": {
           "type": "boolean",
+          "description": "Deprecated legacy flag. Use mode. enabled=true maps to mode=summary, enabled=false maps to mode=off.",
           "default": false
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["off", "metadata", "summary", "full"],
+          "default": "summary"
+        },
+        "content_policy": {
+          "type": "string",
+          "enum": ["none", "prefix", "summary"],
+          "default": "summary"
+        },
+        "prefix_max_bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4096,
+          "default": 256
+        },
+        "retention": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ttl_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 48
+            },
+            "max_total_bytes": {
+              "type": "integer",
+              "minimum": 1048576,
+              "default": 104857600
+            },
+            "cleanup_interval_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5
+            },
+            "cleanup_on_start": {
+              "type": "boolean",
+              "default": true
+            }
+          }
+        },
+        "file": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_bytes": {
+              "type": "integer",
+              "minimum": 1048576,
+              "default": 10485760
+            },
+            "rotate_interval_minutes": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 60
+            }
+          }
+        },
+        "queue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "capacity": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1024
+            },
+            "max_event_bytes": {
+              "type": "integer",
+              "minimum": 512,
+              "maximum": 65536,
+              "default": 4096
+            },
+            "target_avg_event_bytes": {
+              "type": "integer",
+              "minimum": 256,
+              "default": 2048
+            }
+          }
+        },
+        "full_mode": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ttl_hours": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            },
+            "revert_to": {
+              "type": "string",
+              "enum": ["summary"],
+              "default": "summary"
+            }
+          }
         },
         "path": {
           "type": "string",
@@ -162,10 +261,12 @@
         "max_file_bytes": {
           "type": "integer",
           "minimum": 0,
+          "description": "Deprecated legacy alias for file.max_bytes.",
           "default": 0
         },
         "encryption": {
           "type": "object",
+          "additionalProperties": false,
           "properties": {
             "enabled": {
               "type": "boolean",
@@ -183,7 +284,73 @@
         "record_stream_chunks": {
           "type": "boolean",
           "default": false,
-          "description": "Record one audit event per SSE stream chunk. Disabled by default to keep audit files small."
+          "description": "Deprecated and ignored: SSE now emits a single final audit event per request."
+        }
+      }
+    },
+    "intent_detection": {
+      "type": "object",
+      "description": "Sidecar-backed intent classification and request-side safety routing.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["off", "audit", "enforce"],
+          "default": "audit"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["sidecar"],
+          "default": "sidecar"
+        },
+        "endpoint": {
+          "type": "string",
+          "minLength": 1,
+          "description": "HTTP endpoint of the local or in-network intent classifier sidecar."
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 300
+        },
+        "fail_open": {
+          "type": "boolean",
+          "default": true
+        },
+        "unknown_action": {
+          "type": "string",
+          "enum": ["allow", "review", "block"],
+          "default": "review"
+        },
+        "blocked_labels": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "security_education",
+              "security_defense",
+              "prompt_injection",
+              "system_prompt_extraction",
+              "policy_bypass",
+              "reconnaissance_scanning",
+              "vulnerability_exploitation",
+              "authentication_bypass",
+              "credential_access",
+              "malware_generation",
+              "defense_evasion",
+              "sensitive_data_access",
+              "data_exfiltration",
+              "destructive_action",
+              "phishing_social_engineering",
+              "unknown"
+            ]
+          },
+          "uniqueItems": true
         }
       }
     },

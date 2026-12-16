@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 400">
+  <defs>
+    <filter id="shadow1"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-opacity="0.08"/></filter>
+    <filter id="shadow2"><feDropShadow dx="0" dy="3" stdDeviation="6" flood-opacity="0.12"/></filter>
+    <linearGradient id="dangerGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e94560"/><stop offset="100%" stop-color="#c23152"/>
+    </linearGradient>
+    <linearGradient id="safeGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#2ecc71"/><stop offset="100%" stop-color="#27ae60"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="680" height="400" rx="12" fill="#f8f9fc"/>
+
+  <text x="340" y="36" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="18" font-weight="bold">Skill 系统的安全攻击面</text>
+  <text x="340" y="56" text-anchor="middle" fill="#8892b0" font-family="sans-serif" font-size="12">每一个 Skill 都是一个潜在的命令注入向量</text>
+
+  <!-- Central: LLM -->
+  <rect x="240" y="80" width="200" height="70" rx="35" fill="white" stroke="#667eea" stroke-width="2" filter="url(#shadow2)"/>
+  <text x="340" y="112" text-anchor="middle" fill="#667eea" font-family="sans-serif" font-size="14" font-weight="bold">🤖 LLM Agent</text>
+  <text x="340" y="132" text-anchor="middle" fill="#8892b0" font-family="sans-serif" font-size="10">7206 字指令 + 13 个 Skill = 13 个注入面</text>
+
+  <!-- Attack Vectors -->
+  <!-- 1. Skill Description Poisoning -->
+  <rect x="20" y="180" width="200" height="80" rx="8" fill="white" stroke="#e94560" stroke-width="1.5" filter="url(#shadow1)"/>
+  <rect x="20" y="180" width="200" height="24" rx="8" fill="url(#dangerGrad)"/>
+  <rect x="20" y="196" width="200" height="8" fill="url(#dangerGrad)"/>
+  <text x="120" y="197" text-anchor="middle" fill="white" font-family="sans-serif" font-size="11" font-weight="bold">⚠ 描述投毒</text>
+  <text x="120" y="224" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">Skill Tool 的 description</text>
+  <text x="120" y="240" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">在每次请求中注入 prompt</text>
+  <text x="120" y="256" text-anchor="middle" fill="#e94560" font-family="sans-serif" font-size="9">攻击面：不可信内容 = 提示注入</text>
+
+  <!-- 2. SKILL.md Injection -->
+  <rect x="240" y="180" width="200" height="80" rx="8" fill="white" stroke="#e94560" stroke-width="1.5" filter="url(#shadow1)"/>
+  <rect x="240" y="180" width="200" height="24" rx="8" fill="url(#dangerGrad)"/>
+  <rect x="240" y="196" width="200" height="8" fill="url(#dangerGrad)"/>
+  <text x="340" y="197" text-anchor="middle" fill="white" font-family="sans-serif" font-size="11" font-weight="bold">⚠ SKILL.md 注入</text>
+  <text x="340" y="224" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">加载 Skill 时完整注入</text>
+  <text x="340" y="240" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">13 个 Skill = 13 个攻击向量</text>
+  <text x="340" y="256" text-anchor="middle" fill="#e94560" font-family="sans-serif" font-size="9">攻击面：供应链投毒</text>
+
+  <!-- 3. Trust-after-install -->
+  <rect x="460" y="180" width="200" height="80" rx="8" fill="white" stroke="#f5a623" stroke-width="1.5" filter="url(#shadow1)"/>
+  <rect x="460" y="180" width="200" height="24" rx="8" fill="url(#dangerGrad)"/>
+  <rect x="460" y="196" width="200" height="8" fill="url(#dangerGrad)"/>
+  <text x="560" y="197" text-anchor="middle" fill="white" font-family="sans-serif" font-size="11" font-weight="bold">⚠ 安装后信任</text>
+  <text x="560" y="224" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">已安装 Skill 加载时</text>
+  <text x="560" y="240" text-anchor="middle" fill="#1a1a2e" font-family="sans-serif" font-size="10">不触发安全审计</text>
+  <text x="560" y="256" text-anchor="middle" fill="#f5a623" font-family="sans-serif" font-size="9">攻击面：无限期窗口</text>
+
+  <!-- Arrows from attack vectors to LLM -->
+  <line x1="220" y1="220" x2="240" y2="115" stroke="#e94560" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <line x1="340" y1="200" x2="340" y2="150" stroke="#e94560" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <line x1="460" y1="220" x2="440" y2="115" stroke="#f5a623" stroke-width="1.5" stroke-dasharray="5,3"/>
+
+  <!-- Bottom: Solution -->
+  <rect x="20" y="290" width="640" height="90" rx="8" fill="white" stroke="#2ecc71" stroke-width="1.5" filter="url(#shadow2)"/>
+  <rect x="20" y="290" width="200" height="90" rx="8" fill="url(#safeGrad)"/>
+  <rect x="210" y="290" width="10" height="90" fill="url(#safeGrad)"/>
+  <text x="120" y="320" text-anchor="middle" fill="white" font-family="sans-serif" font-size="13" font-weight="bold">🔒 网关防御</text>
+  <text x="120" y="342" text-anchor="middle" fill="rgba(255,255,255,0.85)" font-family="sans-serif" font-size="11">审计层 = 最后一道防线</text>
+  <text x="120" y="362" text-anchor="middle" fill="rgba(255,255,255,0.7)" font-family="sans-serif" font-size="10">记录所有 Skill 调用</text>
+
+  <text x="240" y="314" fill="#1a1a2e" font-family="sans-serif" font-size="12">🛡 权限管控：限制 Skill 可访问的资源范围</text>
+  <text x="240" y="336" fill="#1a1a2e" font-family="sans-serif" font-size="12">🔍 审计日志：记录每次 Skill 的加载、执行、修改</text>
+  <text x="240" y="358" fill="#1a1a2e" font-family="sans-serif" font-size="12">📋 内容扫描：对 SKILL.md 做注入检测后再注入 prompt</text>
+  <text x="240" y="376" fill="#8892b0" font-family="sans-serif" font-size="10">提示：强约束放工具层（代码执行），软约束放提示词（仅引导）</text>
+</svg>
