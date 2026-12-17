@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+## 0.4.1 - 2026-12-17
+
+### Fixed
+
+- Dashboard API requests now carry the gateway API key as a Bearer token after an in-page login check, with logout and expired-token handling.
+- Saving a Provider from the Dashboard now persists `default_model` and model-list entries into the gateway model mapping instead of leaving the provider without models.
+
 ## 0.4.0 - 2026-12-16
 
 ### Added
